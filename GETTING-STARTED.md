@@ -1,0 +1,352 @@
+# Getting started
+
+How to take this workflow from a design to something proven on a real project, on your own machine, without burning through usage.
+
+## 1. Where things stand
+
+Everything is drafted: two skills, four subagents, three hooks, a scope check and an install script. What has and has not been verified:
+
+| Piece | State |
+|---|---|
+| Hooks and scope check | Logic tested with 50 simulated cases (`hooks/test-hooks.sh`). Not yet run inside Claude Code |
+| Install script | Tested against an empty folder. Not yet run against a real `~/.claude/` |
+| Skills and subagents | Written to the documented formats. Never run |
+
+So the pieces exist, and none is proven. The goal of this phase is narrow: **prove the workflow on one small real project.** No new ideas get added until that project has gone from brief to working result and a retro has been written.
+
+## 2. The approach: test in slices
+
+Everything is installed at once, and tested one piece at a time. When a piece stalls, fix it in the `jig` repo, reinstall, and carry on.
+
+There are two ways to drive the first project:
+
+- **By hand.** Run `/jig-grill spec`, then ask for the `jig-reviewer` subagent by name, and so on. A broken piece is obvious because you ran it directly, and it costs the fewest tokens.
+- **With the orchestrator.** Run `/jig-run` and let it pick the stage. Less typing, and it is the least proven piece.
+
+A sensible mix: use `/jig-run` from the start, and drop to running a piece by hand whenever something looks wrong.
+
+| Slice | Piece | What it proves |
+|---|---|---|
+| 1 | `/jig-grill spec` | Grilling produces a spec you agree with |
+| 2 | `jig-reviewer` | An independent critique catches real gaps |
+| 3 | `/jig-grill plan` | The plan answers every standard and splits into segments |
+| 4 | Segment zero and `check.sh` | Checks give a trustworthy pass or fail |
+| 5 | `jig-builder` and `jig-tester` | One segment goes from plan to passing checks |
+| 6 | Hooks | Scope lock and branch protection hold inside Claude Code |
+| 7 | `/jig-run` | The whole flow runs from one command |
+
+### What you type
+
+| Command | What it does |
+|---|---|
+| `/jig-run` | Runs the next stage of the project in the current folder, then stops |
+| `/jig-run status` | Shows the stage, segment and recent history |
+| `/jig-grill spec` | Grilling for the spec, run directly |
+| `/jig-grill plan` | Grilling for the plan, run directly |
+
+`/jig-run` does one stage per invocation on purpose. Start a fresh session between stages.
+
+## 3. Tools to set up
+
+Everything below runs locally in Ubuntu on WSL2. One piece is off the machine: a private GitHub repo per project, used for backup and for reviewing pull requests. If you want nothing off the machine at all, skip `gh` and review each segment as a local branch diff instead. The gate works the same way, you just lose the pull request page.
+
+| Tool | What it is for | Needed from |
+|---|---|---|
+| Claude Code | Runs skills and subagents | Slice 1 |
+| git | Version control | Slice 1 |
+| VS Code with a Mermaid preview extension | Viewing the decision map | Slice 1 |
+| `gh` (GitHub CLI) | Creating private repos and pull requests | Slice 1, optional |
+| .NET SDK or Node.js | Whichever stack the project uses | Slice 4 |
+| `jq` | Reading JSON in hook scripts. The hooks block until it is installed | Step 2 |
+| gitleaks | Secret scanning, pre-commit and in `check.sh` | Slice 4 |
+| Semgrep | Code scanning in `check.sh` | Slice 4 |
+| pre-commit | Runs hooks before each commit | Slice 4 |
+| SQLite and DB Browser for SQLite | Local database and a way to look inside it | When the project stores data |
+| 1Password CLI | Resolving `op://` references in `.env` | When the project has a secret |
+| Docker | Running the project in Compose | Only if the plan calls for it |
+
+Install only what the next slice needs. To get through grilling and the two gates you need Claude Code, git, a Mermaid preview and `jq`.
+
+Check what you already have (zsh). These only print versions and change nothing:
+
+```zsh
+claude --version
+git --version
+gh --version
+dotnet --version
+node --version
+jq --version
+gitleaks version
+semgrep --version
+pre-commit --version
+sqlite3 --version
+op --version
+docker --version
+```
+
+Anything that reports "command not found" is not installed. Install each from its official instructions, since package names and methods change.
+
+## 4. Where things live
+
+Three places, each with one job.
+
+| Place | Holds | Changes when |
+|---|---|---|
+| `jig` repo | The workflow itself: these docs, standards, skills, subagent definitions, hooks, templates, retros | You improve the workflow |
+| `~/.claude/` | The installed copy of the skills and subagents, so every project can use them | You run the install script |
+| Each project repo | That project's brief, spec, plan, decision map, decision records, run log, code | You work on the project |
+
+The `jig` repo is the source of truth. A small `install.sh` in it copies skills and subagents into `~/.claude/`. Edit in the repo, run the script, never edit the installed copy. That keeps every change in git.
+
+Layout of the `jig` repo:
+
+```
+jig/
+  README.md
+  GETTING-STARTED.md
+  PARKED.md
+  CHANGELOG.md
+  install.sh
+  workflow/        overview.md, guardrails.md
+  standards/       one file per topic
+  templates/       brief.md
+  skills/          jig-grill/, jig-run/
+  agents/          jig-reviewer.md, jig-builder.md, jig-tester.md, jig-writer.md
+  hooks/           scope-lock.sh, protect-main.sh, block-deployed.sh,
+                   scope-check.sh, scope-lib.sh, test-hooks.sh, settings-snippet.json
+  retros/          TEMPLATE.md, one file per finished project
+```
+
+Everything is prefixed `jig-` so it cannot collide with skills or subagents you already have.
+
+What `install.sh` puts where:
+
+| From the repo | To |
+|---|---|
+| `skills/` | `~/.claude/skills/` |
+| `agents/` | `~/.claude/agents/` |
+| `hooks/*.sh` | `~/.claude/hooks/jig/` |
+| `standards/`, `workflow/`, `templates/` | `~/.claude/jig/` |
+
+It does not touch `~/.claude/settings.json`. You register the hooks yourself, once.
+
+**The hooks only act in a folder that has a `.workflow/` directory.** In every other project, including work repos, they do nothing.
+
+Each project also gets a `.workflow/` folder, created by `/jig-run`:
+
+| File | Holds | In git |
+|---|---|---|
+| `.workflow/state.json` | Stage, segment, attempts, history | Yes |
+| `.workflow/scope.txt` | The current segment's allowed files | No |
+
+## 5. Step by step
+
+### Step 0. Check your tools
+
+Run the version checks in section 3. Install Claude Code, git, `jq` and a Mermaid preview if any are missing. Leave the rest.
+
+### Step 1. Create the `jig` repo
+
+Unzip the files into a folder, keeping the layout. Then, from that folder (zsh):
+
+```zsh
+git init -b main
+git add .
+git commit -m "Jig v0.1"
+git tag v0.1
+```
+
+Expected: one commit on `main` and a tag `v0.1`. Push to a private GitHub repo if you want the backup.
+
+### Step 2. Test the hooks, then install
+
+From the `jig` repo (zsh). The first command needs `jq` and `git`, changes nothing outside a temporary folder, and should end with `50 passed, 0 failed`:
+
+```zsh
+bash hooks/test-hooks.sh
+bash install.sh
+```
+
+Expected from `install.sh`: a list of two skills, four subagents and the hooks folder, then a reminder to register the hooks.
+
+Register the hooks by merging `hooks/settings-snippet.json` into `~/.claude/settings.json`. If that file has no `hooks` key, copy the whole `hooks` block in. If it already has `PreToolUse` entries, add these three alongside them. Back the file up first.
+
+To undo: remove those entries from `settings.json`, and delete `~/.claude/skills/jig-*`, `~/.claude/agents/jig-*`, `~/.claude/hooks/jig` and `~/.claude/jig`.
+
+Start a new Claude Code session and confirm `/jig-run` and `/jig-grill` appear when you type `/jig`.
+
+### Step 3. Pick a small first project and write the brief
+
+Choose something you would use, that fits in two or three segments, runs locally, and has no hardware and no hosting. A project that is too big will hide whether the workflow or the project is the problem.
+
+Create the project repo with one commit on `main`, copy `templates/brief.md` to `docs/brief.md` and fill it in. One page. Gaps are fine.
+
+### Step 4. Slice 1: grilling for the spec
+
+In the project folder, run `/jig-run`. The first run sets the project up. Start a fresh session and run it again to begin grilling. Open `docs/decision-map.md` and `docs/decision-current.md` in a Mermaid preview.
+
+Answer until it writes `docs/spec.md`. Then judge it yourself: did it ask what mattered, were the recommendations long enough, did the map help, how long did it take? Write the answers down.
+
+### Step 5. Slice 2: spec review and your first gate
+
+Fresh session, `/jig-run`. The Reviewer critiques the spec and you get the gate. If the critique finds nothing you had not already seen, sharpen `agents/jig-reviewer.md`.
+
+On approval you are given a commit command to run. Your commit is the record of approval.
+
+### Step 6. Slice 3: grilling for the plan, then the plan gate
+
+Two more runs: one for plan grilling, one for the review and gate. Check that the plan answers every standard, lists every dependency, and that each segment has a specific file list. Vague file lists make the scope lock meaningless.
+
+### Step 7. Slice 4: segment zero and `check.sh`
+
+Segment zero is the scaffold: project template, `check.sh`, pre-commit hooks, `.env.example`, README skeleton. Watch this one closely. Before approving, confirm `check.sh` fails when it should by breaking a test on purpose and running it yourself.
+
+### Step 8. Slices 5 and 6: one real segment, with the hooks live
+
+Run segment one. This is the first time the Builder, Tester, scope lock and branch protection all operate together. Count the attempts.
+
+Then test the locks deliberately. In a session in the project folder, ask Claude to commit on `main`, and ask the `jig-builder` subagent to edit a file outside its scope. Both should be refused with a "jig" message. If either goes through, the hooks are not registered correctly.
+
+### Step 9. Finish the project, then write the retro
+
+Run the remaining segments. Then copy `retros/TEMPLATE.md` and fill it in honestly.
+
+### Step 10. One change, new tag, second project
+
+Pick the one change the retro points to. Make it, tag `v0.2`, reinstall, and run a second small project before changing anything else.
+
+### When a piece stalls
+
+1. Note what you asked for, what happened and what you expected.
+2. Fix the file in the `jig` repo, never the installed copy.
+3. Run `bash install.sh` again and start a fresh session.
+4. Retry the same stage. The state file means you lose nothing.
+5. Commit the fix with a message that says what stalled.
+
+## 6. Worked examples
+
+These are illustrations of what each piece should look like, using an imaginary weekly reflection tool. They are not output from a real run.
+
+### A brief
+
+> **What I want:** A small local app where I set goals on Monday and reflect on Friday.
+> **Why:** I lose track of what I meant to do each week and never look back at what got in the way.
+> **Done looks like:** I can enter up to three goals and an expected obstacle for each. On Friday I can mark each goal and note what blocked me. I can see past weeks.
+> **Constraints:** Runs on my machine. No account, no hosting.
+> **Out of scope:** Reminders, sharing, mobile.
+> **Unknowns:** Whether it needs a UI or a command line is enough.
+
+### One grilling question
+
+> **Question 4 of about 12: where does a week's data live?**
+>
+> *Why now:* the answer decides whether past weeks can be searched, which your brief lists under done.
+>
+> **Option A: one markdown file per week.** Readable in any editor and easy to back up. Searching across weeks means reading every file, and the format can drift.
+>
+> **Option B: SQLite.** One file, queryable, and it is the default in your data standard. You need a tool to look inside it, and the format is not readable by eye.
+>
+> **Option C: both.** SQLite as the store with an export to markdown. Most flexible, and twice the code for a tool this size.
+>
+> **Recommendation: B.** "See past weeks" is a query, your standard already defaults to SQLite, and an export can be added later without changing the store.
+>
+> **What would change this:** if you want to edit entries by hand in an editor, choose A.
+
+Say "quick" and the same question arrives as two lines.
+
+### The decision map after that question
+
+```mermaid
+flowchart TD
+  A[Weekly reflection tool] --> B[Interface: web UI]:::done
+  A --> C[Data: SQLite]:::done
+  A --> D[Stack]:::open
+  B --> E[State handling]:::open
+  C --> F[Backup]:::current
+  classDef done fill:#d5f0e3,stroke:#0f6e56
+  classDef current fill:#faeeda,stroke:#854f0b
+  classDef open fill:#f1efe8,stroke:#5f5e5a
+```
+
+Green is settled, amber is the question being asked, grey is still open.
+
+### A plan's segment list
+
+| # | Segment | Done when | Files it may touch |
+|---|---|---|---|
+| 0 | Scaffold | `check.sh` passes on an empty project | Whole repo |
+| 1 | Goals for a week | A week with up to three goals can be saved and read back | `src/goals/`, `tests/goals/` |
+| 2 | Friday reflection | Each goal can be marked and given a blocker note | `src/reflection/`, `tests/reflection/` |
+| 3 | Past weeks | Earlier weeks are listed newest first and can be opened | `src/history/`, `tests/history/` |
+
+The last column is what the scope lock checks against.
+
+### A reviewer's critique of a spec
+
+> 1. **Gap.** "See past weeks" has no acceptance criterion. How many weeks, in what order?
+> 2. **Contradiction.** The brief says no account, but criterion 6 mentions "the user's profile".
+> 3. **Untestable.** "Reflection should feel quick" cannot be checked. Suggest "a reflection can be completed in under two minutes".
+> 4. **Standard not answered.** Backup is not mentioned.
+
+Four short, specific findings. A critique that only says "looks good" means the Reviewer's instructions need work.
+
+### What you see at a gate
+
+> **Spec gate.** The spec has 9 acceptance criteria, 4 non-goals and 3 assumptions. The Reviewer raised 4 findings, 3 fixed and 1 left for you: whether backup matters for a local tool. Approve, send back, or stop?
+
+## 7. Keeping token use down
+
+Most waste comes from four places: long conversations, rework, agents reading more than they need, and loops that do not stop. Each has a direct fix.
+
+**Files are the memory, not the conversation.**
+Every stage ends by writing its result to a file. Start a fresh session for the next stage and point it at the files. A long conversation carries everything said so far on every turn, which is how one deep session hits a usage limit.
+
+**Spend on the spec and plan, save on the build.**
+An hour of grilling is cheap next to a segment built on a wrong assumption and thrown away. Rework is the largest cost in the whole flow.
+
+**Match the model to the job.**
+Use the strongest model where judgement matters: grilling, planning, review. Use a cheaper one for mechanical work: scaffolding, writing tests from clear criteria, docs. A subagent definition can name its own model.
+
+**Give subagents a tight handover.**
+A subagent starts with no context, so a vague handover makes it read the whole repo. Give it the segment's done-when, the file list and the two or three standards that apply. Nothing else.
+
+**Tools before agents.**
+`check.sh` answers "does it pass?" for free. Never ask a model to judge something a script can.
+
+**Keep always-loaded instructions short.**
+Standards are separate files so that only the relevant ones are read. Do not copy them into `CLAUDE.md`.
+
+**Make outputs quiet.**
+A passing check should print one line. Long logs pasted into the conversation are paid for on every later turn.
+
+**Cap loops and interrupt early.**
+Three tries, then stop. If you can see an agent heading the wrong way, interrupt it. Waiting to see how it ends costs more than restarting with a better instruction.
+
+**Keep segments small.**
+A small segment fits in one fresh session, fails cheaply and reviews quickly.
+
+**Measure it.**
+After each stage, note the session's usage in the run log. Claude Code has commands for showing usage and for clearing or compacting a conversation. Check `/help` for the exact names in your version. Without numbers, you are guessing where the cost is.
+
+## 8. Getting better at this
+
+The workflow is the smaller half. The larger half is how you use it. Five habits to practise:
+
+1. **Write the brief before opening Claude.** Thinking in the brief is free. Thinking out loud in a session is not.
+2. **Decide at gates, do not explore.** A gate is approve, change or stop. If you find yourself redesigning at a gate, send it back to grilling.
+3. **Say what done looks like.** Every instruction you give should end with how you will know it worked.
+4. **Read the diff, not the summary.** An agent's description of what it did is not evidence. The diff and the check result are.
+5. **One change at a time.** When something goes wrong, change one thing in the workflow and run again. Several changes at once teach you nothing.
+
+After each project, the retro asks for your three most expensive moments. Over a few projects those answers become your personal list of what to watch for, and that list is worth more than any generic advice.
+
+## 9. How the workflow changes over time
+
+- **Version it.** Tag the `jig` repo: `v0.1` now, a new tag for each change. Each project's retro records which version it used.
+- **Keep a changelog.** One line per version: what changed and which retro prompted it.
+- **One change per version.** Then run a project on it before changing anything else.
+- **Changes need evidence.** A change comes from a retro, not from a new idea. New ideas go in `PARKED.md` with the trigger for bringing them back.
+- **Compare like with like.** The retro scorecard uses the same measures every time, so you can tell whether a change helped.
+- **Rollback is a tag.** If a version is worse, check out the previous tag and reinstall.
+
+The rule that protects all of this: **no new version until a project has finished on the current one.**
