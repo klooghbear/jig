@@ -4,7 +4,7 @@ One line per version: what changed, and which retro prompted it.
 
 ## v0.3 (in progress)
 
-Records moved out of the code repo into a specs repo: one folder per project at `jig/<slug>/`, on the branch `jig/<slug>` in a per-project worktree, with one pull request per project from the spec gate on. Local `~/.jig/config.json` names the specs repos and `~/.jig/projects.json` registers each code repo, replacing the `.workflow/` test in every hook. New `project.json` settings (`mode`, `merge`, `check`, `conventions`) let Jig run on existing repos. Branch protection now covers specs repos and `git -C`, and the scope lock keeps subagents out of specs and, while a project is active, the main conversation out of code. Asked for directly, ahead of a retro, so Jig can be used on repos where its files must never appear.
+Records moved out of the code repo into a specs repo: one folder per project at `jig/<slug>/`, on the branch `jig/<slug>` in a per-project worktree, with one pull request per project from the spec gate on. Local `~/.jig/config.json` names the specs repos and `~/.jig/projects.json` registers each code repo, replacing the in-repo state folder that every hook used to look for. New `project.json` settings (`mode`, `merge`, `check`, `conventions`) let Jig run on existing repos. Branch protection now covers specs repos and `git -C`, and the scope lock keeps subagents out of specs and, while a project is active, the main conversation out of code. Asked for directly, ahead of a retro, so Jig can be used on repos where its files must never appear.
 
 ## v0.2
 
