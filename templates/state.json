@@ -1,0 +1,13 @@
+{
+  "workflow_version": "",
+  "project": "",
+  "status": "active",
+  "stage": "clarify",
+  "segment": 0,
+  "segments_total": null,
+  "attempts": 0,
+  "branch": null,
+  "pending_changes": null,
+  "specs_pr": null,
+  "history": []
+}
