@@ -1,0 +1,7 @@
+{
+  "default": "personal",
+  "specs": {
+    "personal": { "path": "~/dev/specs" },
+    "work": { "path": "~/dev/work-specs" }
+  }
+}

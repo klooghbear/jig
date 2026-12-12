@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 set -u
 
+source "$(dirname "${BASH_SOURCE[0]}")/jig-lib.sh"
+
 project="${CLAUDE_PROJECT_DIR:-}"
-if [ -z "$project" ] || [ ! -d "$project/.workflow" ]; then
+if [ -z "$project" ] || [ ! -f "$(jig_home)/projects.json" ]; then
   exit 0
 fi
 
@@ -15,6 +17,12 @@ if ! command -v jq >/dev/null 2>&1; then
   echo "jig deployed-environment guard: jq is not installed, so commands cannot be checked. Install jq." >&2
   exit 2
 fi
+
+jig_lookup "$project"
+case $? in
+  1) exit 0 ;;
+  2) deny "the Jig registry cannot be read, so commands cannot be checked." ;;
+esac
 
 cmd=$(jq -r '.tool_input.command // empty')
 if [ -z "$cmd" ]; then

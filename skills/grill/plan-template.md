@@ -2,7 +2,8 @@
 
 Status: draft
 Workflow version: <"version" from <jig>/.claude-plugin/plugin.json>
-Spec: `docs/spec.md`
+Spec: `spec.md`, next to this file in the specs repo
+Mode: <new | existing, from project.json>
 
 ## Architecture
 
@@ -44,18 +45,24 @@ Write "None" if there are none. Anything not listed here cannot be created later
 
 Anything not listed here is an escalation during the build.
 
-## Check script
+## Check
 
-What `./check.sh` runs, in order.
+What the check runs, in order, and where it lives. `new`: `./check.sh` in the code repo, created in segment 0. `existing`: the repo's own check command, recorded as `check` in `project.json`.
 
 ## Segments
 
 | # | Segment | Done when | Files it may touch | Criteria covered |
 |---|---|---|---|---|
-| 0 | Scaffold | `./check.sh` passes on an empty project | `*` | |
+| 0 | Scaffold (`new`) or Baseline (`existing`) | `new`: `./check.sh` passes on an empty project. `existing`: the check passes on current `main` | `new`: `*`. `existing`: none | |
 | 1 | | | | |
 
-"Files it may touch" is written to `.workflow/scope.txt` when the segment starts: one glob per line, a trailing `/` meaning everything under that folder. "Criteria covered" refers to acceptance criteria numbers in the spec. Every criterion must be covered by some segment.
+Add "Depends on: segment <N>" to a segment's done-when when it cannot start before that segment is merged. With `merge: others` the next segment otherwise starts from `main` without waiting.
+
+"Files it may touch" are paths in the code repo. They are written to Jig's local `scope.txt` when the segment starts: one glob per line, a trailing `/` meaning everything under that folder. "Criteria covered" refers to acceptance criteria numbers in the spec. Every criterion must be covered by some segment.
+
+## Docs the writer may touch
+
+`existing` mode only: the documentation files in the code repo that wrap-up may update. The writer can edit nothing else. In `new` mode the writer may edit `README.md`, `CHANGELOG.md` and `docs/`.
 
 ## End-to-end journeys
 

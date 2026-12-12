@@ -2,7 +2,7 @@
 
 A workflow that takes a brief for a new project and runs it through the stages of software engineering to a working result. One orchestrator runs the stages. Single-purpose agents do the work. A human decides at every gate.
 
-Status: draft. Packaged as a Claude Code plugin. Scope is new projects only. It runs in Claude Code first, and the definitions here are plain markdown so they can be ported to other tools later.
+Status: draft. Packaged as a Claude Code plugin. It runs on new projects and on existing repos, including ones you do not own, because it adds nothing to the code repo. It runs in Claude Code first, and the definitions here are plain markdown so they can be ported to other tools later.
 
 ## Layout
 
@@ -15,8 +15,8 @@ Status: draft. Packaged as a Claude Code plugin. Scope is new projects only. It 
 | `.claude-plugin/` | Plugin manifest (`plugin.json`, holds the version) and a local marketplace |
 | `skills/` | `run` (orchestrator, `/jig:run`) and `grill` (grilling for spec and plan, `/jig:grill`) |
 | `agents/` | Subagents, loaded as `jig:reviewer`, `jig:builder`, `jig:tester`, `jig:writer` |
-| `hooks/` | `hooks.json` plus the scope lock, branch protection, deployed-environment guard, and their tests |
-| `templates/` | Brief and retro templates |
+| `hooks/` | `hooks.json`, the secret gate, scope lock, branch protection and deployed-environment guard, the registry tools (`where.sh`, `start-project.sh`), and their tests |
+| `templates/` | Brief, retro, per-project settings and state, local config and gitleaks templates |
 | `CHANGELOG.md` | One line per version |
 | `PARKED.md` | Ideas deliberately left for later |
 
@@ -36,7 +36,9 @@ claude plugin marketplace add ~/dev/jig
 claude plugin install jig@jig-local
 ```
 
-The hooks need `jq` and gitleaks. The secret gate acts in every repo: it refuses any commit or push that Claude runs when gitleaks finds a possible secret. The other hooks only act in projects that have a `.workflow/` folder.
+The hooks need `jq` and gitleaks. The secret gate acts in every repo: it refuses any commit or push that Claude runs when gitleaks finds a possible secret. The other hooks act only in code repos registered in `~/.jig/projects.json`, and branch protection also in your specs repos.
+
+Then name your specs repos in `~/.jig/config.json`, starting from `templates/config.json`.
 
 ## How the pieces fit
 
@@ -46,19 +48,24 @@ The hooks need `jq` and gitleaks. The secret gate acts in every repo: it refuses
 
 ## What never goes in this repo
 
-This repo holds only the workflow: its docs, standards, roles, hooks and templates. Briefs, specs and other project files live with each project. Run notes and retros live in `~/.jig/retros/` on your machine, outside every repo. A retro leads to a change here, recorded in `CHANGELOG.md` with the reason, but the retro itself stays local.
+This repo holds only the workflow: its docs, standards, roles, hooks and templates. Briefs, specs and other project records live in a specs repo. Run notes and retros live in `~/.jig/retros/` on your machine, outside every repo. A retro leads to a change here, recorded in `CHANGELOG.md` with the reason, but the retro itself stays local.
 
-## Per-project files
+## Where a project's files live
 
-Each project repo holds only what is specific to it:
+The code repo stays exactly as its owners keep it: Jig commits only the code a segment's plan allows. Records of how it was built live in a separate specs repo, one folder per project, on the branch `jig/<slug>`, reviewed through one pull request per project:
 
-| Path | What it holds |
+| Path in the specs repo | What it holds |
 |---|---|
-| `docs/spec.md` | The agreed spec |
-| `docs/plan.md` | Design notes and the ordered list of segments |
-| `docs/decision-map.md` | The grilling decision tree, as a Mermaid diagram |
-| `docs/adr/` | One short decision record per major choice |
-| `docs/runs/` | Run log: what each stage did and why |
+| `jig/<slug>/project.json` | Settings: `code_repo`, `mode` (`new` or `existing`), `merge` (`self` or `others`), `check`, `conventions` |
+| `jig/<slug>/brief.md` | Your brief |
+| `jig/<slug>/spec.md` | The agreed spec |
+| `jig/<slug>/plan.md` | Design notes and the ordered list of segments |
+| `jig/<slug>/decision-map.md` | The grilling decision tree, as a Mermaid diagram |
+| `jig/<slug>/adr/` | One short decision record per major choice |
+| `jig/<slug>/reviews/`, `runs/` | Reviewer reports and the run log |
+| `jig/<slug>/state.json` | Stage, segment, attempts, history |
+
+Your local `~/.jig/` holds the rest, never committed: `config.json` (your specs repos), `projects.json` (which code repo belongs to which specs folder), and `work/<slug>/` (the specs worktree, plus transient files such as the segment scope).
 
 ## Principles
 

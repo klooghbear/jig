@@ -13,22 +13,67 @@ Argument: `$ARGUMENTS`
 
 You run one project through Jig. You decide what happens next from the state file, hand each piece of work to exactly one worker, and stop at every gate. You never write project code, tests or docs yourself.
 
+## Where things live
+
+Jig puts nothing in the code repo except the code a segment's plan allows. Its records live in a separate specs repo, in a git worktree on the branch `jig/<slug>`. Run `<jig>/hooks/where.sh` from the code repo to find them. It prints JSON. In Jig's files:
+
+| Name | `where.sh` field | What it is |
+|---|---|---|
+| `<code>` | `code_repo` | The code repo. Your working folder |
+| `<records>` | `project_dir` | `jig/<slug>/` in the worktree: `project.json`, `brief.md`, `spec.md`, `plan.md`, `decision-map.md`, `state.json`, `adr/`, `reviews/`, `runs/`, optional `check.sh` |
+| `<worktree>` | `worktree` | The specs worktree, on branch `jig/<slug>` |
+| `<work>` | `work_dir` | Local files that are never committed: `scope.txt`, `decision-current.md` |
+
+Always use the absolute paths `where.sh` gives. Run every git command for the specs repo as `git -C <worktree> ...`. Never touch the specs repo's main checkout.
+
 ## Every time you are invoked
 
-1. Read `.workflow/state.json`. If there is no `.workflow/` folder, this is a new project: follow "Starting a project" in `<jig>/skills/run/stages.md`.
-2. If the argument is `status`, print the stage, segment, attempts and the last three history entries. Then stop.
-3. If `status` in the state file is `parked`, ask whether to resume. If not, stop.
-4. Read the section for the current stage in `<jig>/skills/run/stages.md` and do exactly that stage.
-5. Update the state file and append a run log entry.
-6. Stop. Tell the user what happened in a few lines and what the next `/jig:run` will do. Recommend a fresh session before the next stage.
+1. Run `<jig>/hooks/where.sh`.
+   - Exit 1: the folder is not a Jig project. Follow "Starting a project" in `<jig>/skills/run/stages.md`.
+   - Exit 2: report its message and stop.
+2. Check what it printed. Stop and tell the user, with the values, if:
+   - `worktree_ok` is false, or `branch` is not `expected_branch`. Give them `git -C <specs_repo> worktree add <worktree> <expected_branch>` to run.
+   - `code_repo_match` is false. The specs folder may belong to another repo.
+3. If the argument is `status`, print the status block below. Then stop.
+4. Read `<records>/state.json`. If `status` is `parked`, ask whether to resume. If not, stop.
+5. Check `uncommitted` from `where.sh` against "Uncommitted records" in `stages.md`. If it lists a file the current stage does not allow, stop: show the list and ask the user whether to commit or discard each file. Do not change them yourself.
+6. Read `<records>/project.json`, then the section for the current stage in `stages.md`, and do exactly that stage.
+7. Update the state file and append a run log entry. Commit the bookkeeping as `stages.md` says.
+8. Stop. Tell the user what happened in a few lines and what the next `/jig:run` will do. Recommend a fresh session before the next stage.
 
 **One stage per invocation.** Do not carry on into the next stage, even if it looks quick. Fresh sessions keep cost down, and the state file is the memory.
+
+## Status
+
+```
+Project: <slug>  (<mode>, merge: <merge>)
+Specs:   <specs> repo, jig/<slug>/ on branch <branch>
+Records: <records>
+Pending: <n> uncommitted, <unpushed or "no upstream"> unpushed
+Specs PR: <specs_pr from state.json, or "not opened yet">
+Stage:   <stage>, segment <segment> of <segments_total>, attempt <attempts>
+Last:    <the last three history entries>
+```
+
+Use only what `where.sh` and the state file say. Do not call the network.
+
+## Project settings
+
+`<records>/project.json`:
+
+| Field | Values | Effect |
+|---|---|---|
+| `code_repo` | origin URL, or the folder name when there is no remote | `where.sh` checks it against the code repo on this machine |
+| `mode` | `new` or `existing` | `existing`: segment 0 is a baseline ("the check passes on current `main`"), not a scaffold, and standards the repo already decides are given |
+| `merge` | `self` or `others` | `others`: approving a segment gate opens its pull request for independent review, and the next segment starts from `main` without waiting, unless the plan says it depends on an unmerged segment |
+| `check` | command or path, or `null` | What decides "checks pass". See "Checks" |
+| `conventions` | paths relative to `<code>` | Files whose rules override Jig's standards, such as the repo's `CLAUDE.md`. Grilling reads them and does not re-ask what they decide |
 
 ## Handing work to a subagent
 
 Use the named subagent: `jig:reviewer`, `jig:builder`, `jig:tester` or `jig:writer`. Never do their work yourself and never use a general-purpose agent in their place.
 
-A subagent starts with no context. Its task message must contain everything it needs and nothing else. Use the handover templates in `stages.md`. Do not paste file contents into the message. Give paths.
+A subagent starts with no context. Its task message must contain everything it needs and nothing else. Use the handover templates in `stages.md`. Do not paste file contents into the message. Give absolute paths: subagents cannot find `<records>` on their own.
 
 ## Gates
 
@@ -45,8 +90,14 @@ Never treat silence, a question or "looks fine I guess" as approval. Ask again p
 
 ## Checks are run by you, with tools
 
-- `./check.sh` decides whether checks pass. Run it yourself. Never ask a subagent whether checks pass and never judge it by reading code.
-- `<jig>/hooks/scope-check.sh` decides whether a segment stayed in scope. Run it yourself.
+The check command is, in order of preference:
+
+1. `check` in `project.json`, run with `<code>` as the working folder.
+2. `<records>/check.sh`, run as `bash <records>/check.sh` with `<code>` as the working folder.
+3. `./check.sh` in `<code>`, which a `new` project creates in segment 0.
+
+- The check decides whether checks pass. Run it yourself. Never ask a subagent whether checks pass and never judge it by reading code.
+- `<jig>/hooks/scope-check.sh main`, run from `<code>`, decides whether a segment stayed in scope. Run it yourself.
 - Report only results you saw in this session.
 
 ## Retry limit
@@ -62,12 +113,12 @@ A segment gets three attempts. `attempts` in the state file counts them. After t
 
 ## State file
 
-`.workflow/state.json`:
+`<records>/state.json`:
 
 ```json
 {
-  "workflow_version": "v0.1",
-  "project": "weekly-reflection",
+  "workflow_version": "v0.3.0",
+  "project": "acme-app",
   "status": "active",
   "stage": "clarify",
   "segment": 0,
@@ -75,19 +126,22 @@ A segment gets three attempts. `attempts` in the state file counts them. After t
   "attempts": 0,
   "branch": null,
   "pending_changes": null,
+  "specs_pr": null,
   "history": [
-    { "at": "2026-12-05T09:00:00+13:00", "stage": "clarify", "outcome": "spec written" }
+    { "at": "2026-12-05T09:00:00+13:00", "stage": "setup", "outcome": "project started" }
   ]
 }
 ```
 
-Stages, in order: `clarify`, `spec-gate`, `plan`, `plan-gate`, `segment`, `segment-gate`, `wrap-up`, `done`. Side states: `segment-escalated`. `status` is `active`, `parked` or `retired`.
+Stages, in order: `clarify`, `spec-gate`, `plan`, `plan-gate`, `segment`, `segment-gate`, `wrap-up`, `done`. Side states: `segment-escalated`. `status` is `active`, `parked` or `retired`. `branch` is the code repo's feature branch. `specs_pr` is the specs pull request's URL.
+
+While `status` is `active` and `stage` is not `done`, a hook stops the main conversation from editing the code repo or any other specs folder. Parking the project lifts that lock.
 
 Change the state file only with small, exact edits. Keep `history` append-only.
 
 ## Run log
 
-After each stage, append to `docs/runs/<stage>.md`, or `docs/runs/segment-<N>.md` for segment work:
+After each stage, append to `<records>/runs/<stage>.md`, or `<records>/runs/segment-<N>.md` for segment work:
 
 ```
 ## <date and time>, <stage>

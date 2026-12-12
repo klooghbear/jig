@@ -39,7 +39,7 @@ How it gets built. Every row must be answered.
 | Checks | `ci-cd.md` | What `check.sh` runs. Whether GitHub Actions is used |
 | Dependencies | `workflow/guardrails.md` | Every package the build may add, by name |
 | Docs | `docs-and-decisions.md` | Which decision records are needed |
-| Segments | `workflow/overview.md` | Ordered list. Segment zero is the scaffold. Each has a done-when and a file list |
+| Segments | `workflow/overview.md` | Ordered list. Segment zero is the scaffold, or in `existing` mode the baseline. Each has a done-when and a file list |
 
 `workflow/` files live in `<jig>/workflow/`.
 

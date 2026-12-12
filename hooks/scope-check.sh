@@ -9,9 +9,17 @@ if [ -z "$root" ]; then
   exit 2
 fi
 
-scope_file="$root/.workflow/scope.txt"
+source "$(dirname "${BASH_SOURCE[0]}")/jig-lib.sh"
+source "$(dirname "${BASH_SOURCE[0]}")/scope-lib.sh"
+
+jig_lookup "$root"
+if [ $? -ne 0 ]; then
+  echo "scope-check: $root is not a registered Jig project" >&2
+  exit 2
+fi
+scope_file="$JIG_WORK/scope.txt"
 if [ ! -f "$scope_file" ]; then
-  echo "scope-check: no .workflow/scope.txt" >&2
+  echo "scope-check: no scope file at $scope_file" >&2
   exit 2
 fi
 
@@ -19,8 +27,6 @@ if ! git -C "$root" rev-parse --verify --quiet "$base" >/dev/null; then
   echo "scope-check: base branch '$base' not found" >&2
   exit 2
 fi
-
-source "$(dirname "${BASH_SOURCE[0]}")/scope-lib.sh"
 
 changed=$(
   {
@@ -37,9 +43,6 @@ while IFS= read -r rel; do
     continue
   fi
   total=$((total + 1))
-  if [[ "$rel" == .workflow/* || "$rel" == docs/runs/* || "$rel" == docs/reviews/* ]]; then
-    continue
-  fi
   if ! in_scope "$rel" "$scope_file"; then
     outside+=("$rel")
   fi

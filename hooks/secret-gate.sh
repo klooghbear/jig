@@ -46,16 +46,14 @@ fi
 
 # Work out which repos the command touches: the working folder, plus any
 # `git -C <dir>` and `cd <dir>` targets.
-candidates=("$cwd")
+source "$(dirname "${BASH_SOURCE[0]}")/jig-lib.sh"
+candidates=()
 while IFS= read -r d; do
   [ -n "$d" ] && candidates+=("$d")
-done < <(grep -Eo -- '(-C|cd)[[:space:]]+("[^"]+"|'"'"'[^'"'"']+'"'"'|[^[:space:];&|]+)' <<<"$cmd" \
-  | sed -E 's/^(-C|cd)[[:space:]]+//; s/^"(.*)"$/\1/; s/^'"'"'(.*)'"'"'$/\1/')
+done < <(jig_command_dirs "$cmd" "$cwd")
 
 repos=()
 for d in "${candidates[@]}"; do
-  d="${d/#\~/$HOME}"
-  [[ "$d" != /* ]] && d="$cwd/$d"
   top=$(git -C "$d" rev-parse --show-toplevel 2>/dev/null) || continue
   seen=false
   for r in "${repos[@]+"${repos[@]}"}"; do
