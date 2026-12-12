@@ -1,5 +1,5 @@
 {
-  "description": "Jig guardrails. secret-gate.sh acts in every repo. The others only act in projects that have a .workflow/ folder.",
+  "description": "Jig guardrails. secret-gate.sh acts in every repo. The others act only in code repos registered in ~/.jig/projects.json and, for branch protection, in specs checkouts.",
   "hooks": {
     "PreToolUse": [
       {

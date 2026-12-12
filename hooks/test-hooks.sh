@@ -1,16 +1,28 @@
 #!/usr/bin/env bash
+# Runs every hook against simulated input in temporary folders. It never
+# reads or writes your real ~/.jig: JIG_HOME points at a temporary folder.
 set -u
 
 here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 work="$(mktemp -d)"
 trap 'rm -rf "$work"' EXIT
+work=$(realpath "$work")
+
+export JIG_HOME="$work/jighome"
+mkdir -p "$JIG_HOME"
+g() { git -c user.email=test@example.com -c user.name=test "$@"; }
 
 project="$work/project"
 plain="$work/plain"
-mkdir -p "$project/.workflow" "$project/src/goals" "$plain"
-git -C "$project" init -q -b main
-git -C "$project" -c user.email=test@example.com -c user.name=test commit -q --allow-empty -m "init"
-printf 'src/goals/\ntests/goals/*\n# a comment\ncheck.sh\n' > "$project/.workflow/scope.txt"
+specs="$work/specs"
+mkdir -p "$project/src/goals" "$plain" "$specs"
+g -C "$project" init -q -b main
+g -C "$project" commit -q --allow-empty -m "init"
+g -C "$specs" init -q -b main
+echo "# Specs" > "$specs/README.md"
+g -C "$specs" add README.md
+g -C "$specs" commit -q -m "init"
+jq -n --arg p "$specs" '{default: "personal", specs: {personal: {path: $p}}}' > "$JIG_HOME/config.json"
 
 pass=0
 fail=0
@@ -40,6 +52,33 @@ edit_hook() {
   echo $?
 }
 
+# Registry and start-project.
+"$here/start-project.sh" personal goals --code "$project" >/dev/null 2>&1
+expect "start: registers a code repo"        0 $?
+worktree="$JIG_HOME/work/goals/specs"
+records="$worktree/jig/goals"
+scope="$JIG_HOME/work/goals/scope.txt"
+expect "start: code repo left clean"         0 "$([ -z "$(git -C "$project" status --porcelain)" ]; echo $?)"
+expect "start: worktree on jig/goals"        0 "$([ "$(git -C "$worktree" symbolic-ref --short HEAD)" = jig/goals ]; echo $?)"
+expect "start: records created"              0 "$([ -f "$records/project.json" ] && [ -f "$records/state.json" ] && [ -f "$records/brief.md" ]; echo $?)"
+expect "start: specs main checkout untouched" 0 "$([ "$(git -C "$specs" symbolic-ref --short HEAD)" = main ] && [ -z "$(git -C "$specs" status --porcelain)" ]; echo $?)"
+expect "start: duplicate repo refused"       1 "$("$here/start-project.sh" personal other --code "$project" >/dev/null 2>&1; echo $?)"
+expect "start: duplicate slug refused"       1 "$("$here/start-project.sh" personal goals --code "$plain" >/dev/null 2>&1; echo $?)"
+expect "start: unknown specs repo refused"   1 "$("$here/start-project.sh" nosuch thing --code "$plain" >/dev/null 2>&1; echo $?)"
+expect "start: bad slug refused"             1 "$("$here/start-project.sh" personal Bad/Slug --code "$plain" >/dev/null 2>&1; echo $?)"
+expect "start: not a git repo refused"       1 "$("$here/start-project.sh" personal plainone --code "$plain" >/dev/null 2>&1; echo $?)"
+printf 'src/goals/\ntests/goals/*\n# a comment\ncheck.sh\n' > "$scope"
+
+expect "where: registered repo found"        0 "$("$here/where.sh" "$project" >/dev/null 2>&1; echo $?)"
+expect "where: subfolder found"              0 "$("$here/where.sh" "$project/src/goals" >/dev/null 2>&1; echo $?)"
+expect "where: unregistered folder"          1 "$("$here/where.sh" "$plain" >/dev/null 2>&1; echo $?)"
+expect "where: sibling with same prefix"     1 "$(mkdir -p "${project}x"; "$here/where.sh" "${project}x" >/dev/null 2>&1; echo $?)"
+expect "where: code_repo matches"            0 "$("$here/where.sh" "$project" | jq -e '.code_repo_match' >/dev/null; echo $?)"
+expect "where: missing registry"             1 "$(JIG_HOME="$work/empty" "$here/where.sh" "$project" >/dev/null 2>&1; echo $?)"
+
+g -C "$worktree" add jig/goals
+g -C "$worktree" commit -q -m "Start goals"
+
 expect "main: commit on main blocked"        2 "$(bash_hook protect-main.sh "$project" 'git commit -m "x"')"
 expect "main: push on main blocked"          2 "$(bash_hook protect-main.sh "$project" 'git push')"
 expect "main: inert outside workflow"        0 "$(bash_hook protect-main.sh "$plain" 'git push origin main')"
@@ -59,6 +98,17 @@ expect "main: plain checkout main allowed"   0 "$(bash_hook protect-main.sh "$pr
 expect "main: delete main blocked"           2 "$(bash_hook protect-main.sh "$project" 'git branch -D main')"
 expect "main: non-git command allowed"       0 "$(bash_hook protect-main.sh "$project" './check.sh')"
 expect "main: branch named maintenance ok"   0 "$(bash_hook protect-main.sh "$project" 'git push origin feature/maintenance')"
+expect "main: specs worktree commit allowed" 0 "$(bash_hook protect-main.sh "$project" "git -C $worktree commit -m Log")"
+expect "main: specs -C commit on main blocked" 2 "$(bash_hook protect-main.sh "$project" "git -C $specs commit -m x")"
+expect "main: specs cd commit on main blocked" 2 "$(bash_hook protect-main.sh "$project" "cd $specs && git add . && git commit -m x")"
+expect "main: cwd in specs on main blocked"  2 "$(bash_hook protect-main.sh "$specs" 'git commit -m x')"
+expect "main: specs push to main blocked"    2 "$(bash_hook protect-main.sh "$project" "git -C $worktree push origin jig/goals:main")"
+expect "main: specs branch push allowed"     0 "$(bash_hook protect-main.sh "$project" "git -C $worktree push -u origin jig/goals")"
+expect "main: specs -C from plain blocked"   2 "$(bash_hook protect-main.sh "$plain" "git -C $specs commit -m x")"
+expect "main: -C read on main allowed"       0 "$(bash_hook protect-main.sh "$project" "git -C $specs log --oneline -3")"
+git -C "$project" checkout -q main
+expect "main: specs commit while code on main" 0 "$(bash_hook protect-main.sh "$project" "git -C $worktree commit -m Log")"
+git -C "$project" checkout -q feature/goals
 
 expect "deploy: terraform apply blocked"     2 "$(bash_hook block-deployed.sh "$project" 'terraform apply -auto-approve')"
 expect "deploy: terraform chdir blocked"     2 "$(bash_hook block-deployed.sh "$project" 'terraform -chdir=infra destroy')"
@@ -83,41 +133,58 @@ expect "scope: builder exact file"           0 "$(edit_hook "$project" jig:build
 expect "scope: builder out of scope"         2 "$(edit_hook "$project" jig:builder "$project/src/history/History.cs")"
 expect "scope: builder escapes with dots"    2 "$(edit_hook "$project" jig:builder "$project/src/goals/../history/History.cs")"
 expect "scope: builder outside project"      2 "$(edit_hook "$project" jig:builder "$plain/notes.md")"
-expect "scope: builder edits scope file"     2 "$(edit_hook "$project" jig:builder "$project/.workflow/scope.txt")"
+expect "scope: builder edits scope file"     2 "$(edit_hook "$project" jig:builder "$scope")"
+expect "scope: builder edits records"        2 "$(edit_hook "$project" jig:builder "$records/plan.md")"
+expect "scope: tester edits records"         2 "$(edit_hook "$project" jig:tester "$records/state.json")"
 expect "scope: tester in scope"              0 "$(edit_hook "$project" jig:tester "$project/tests/goals/GoalTests.cs")"
 expect "scope: writer docs allowed"          0 "$(edit_hook "$project" jig:writer "$project/docs/usage.md")"
 expect "scope: writer readme allowed"        0 "$(edit_hook "$project" jig:writer "$project/README.md")"
 expect "scope: writer code blocked"          2 "$(edit_hook "$project" jig:writer "$project/src/goals/Goal.cs")"
+expect "scope: writer records blocked"       2 "$(edit_hook "$project" jig:writer "$records/adr/0001-x.md")"
 expect "scope: reviewer blocked"             2 "$(edit_hook "$project" jig:reviewer "$project/docs/review.md")"
 expect "scope: unknown jig agent blocked"  2 "$(edit_hook "$project" jig:planner "$project/docs/plan.md")"
-expect "scope: main conversation allowed"    0 "$(edit_hook "$project" "" "$project/.workflow/state.json")"
-expect "scope: other subagent allowed"       0 "$(edit_hook "$project" Explore "$project/notes.md")"
+expect "scope: main edits records"           0 "$(edit_hook "$project" "" "$records/spec.md")"
+expect "scope: main edits work file"         0 "$(edit_hook "$project" "" "$JIG_HOME/work/goals/decision-current.md")"
+expect "scope: main edits registry"          0 "$(edit_hook "$project" "" "$JIG_HOME/projects.json")"
+expect "scope: main edits elsewhere"         0 "$(edit_hook "$project" "" "$plain/notes.md")"
+expect "scope: main edits code blocked"      2 "$(edit_hook "$project" "" "$project/src/goals/Goal.cs")"
+expect "scope: main edits specs main blocked" 2 "$(edit_hook "$project" "" "$specs/README.md")"
+expect "scope: main edits worktree root blocked" 2 "$(edit_hook "$project" "" "$worktree/README.md")"
+expect "scope: other subagent code blocked"  2 "$(edit_hook "$project" Explore "$project/notes.md")"
 expect "scope: inert outside workflow"       0 "$(edit_hook "$plain" jig:builder "$plain/anything.txt")"
+jq '.status = "parked"' "$records/state.json" > "$work/state.tmp" && mv "$work/state.tmp" "$records/state.json"
+expect "scope: main edits code when parked"  0 "$(edit_hook "$project" "" "$project/src/goals/Goal.cs")"
+expect "scope: builder still locked when parked" 2 "$(edit_hook "$project" jig:builder "$project/src/history/History.cs")"
+jq '.status = "active"' "$records/state.json" > "$work/state.tmp" && mv "$work/state.tmp" "$records/state.json"
+jq '.mode = "existing"' "$records/project.json" > "$work/p.tmp" && mv "$work/p.tmp" "$records/project.json"
+expect "scope: existing writer unlisted blocked" 2 "$(edit_hook "$project" jig:writer "$project/docs/usage.md")"
+expect "scope: existing writer listed allowed" 0 "$(edit_hook "$project" jig:writer "$project/src/goals/README.md")"
+jq '.mode = "new"' "$records/project.json" > "$work/p.tmp" && mv "$work/p.tmp" "$records/project.json"
+expect "deploy: registry lookup active"      2 "$(bash_hook block-deployed.sh "$project/src/goals" 'aws s3 ls')"
 
-rm "$project/.workflow/scope.txt"
+rm "$scope"
 expect "scope: builder with no scope file"   2 "$(edit_hook "$project" jig:builder "$project/src/goals/Goal.cs")"
-printf 'src/goals/\ntests/goals/*\n' > "$project/.workflow/scope.txt"
+printf 'src/goals/\ntests/goals/*\n' > "$scope"
 
 cd "$project" || exit 1
-mkdir -p tests/goals docs/runs
+mkdir -p tests/goals
 echo "x" > src/goals/Goal.cs
 echo "x" > tests/goals/GoalTests.cs
-echo "x" > docs/runs/segment-1.md
-mkdir -p docs/reviews
-echo "x" > docs/reviews/segment-1.md
 "$here/scope-check.sh" main >/dev/null 2>&1
 expect "check: in-scope changes pass"        0 $?
 mkdir -p src/history
 echo "x" > src/history/History.cs
 "$here/scope-check.sh" main >/dev/null 2>&1
 expect "check: out-of-scope change fails"    1 $?
+(cd "$plain" && "$here/scope-check.sh" main >/dev/null 2>&1)
+expect "check: unregistered repo refused"    2 $?
 
 # Secret gate. The fake token is built at run time so this file holds no secret.
 if command -v gitleaks >/dev/null 2>&1; then
   gate="$work/gate"
   mkdir -p "$gate"
   git -C "$gate" init -q -b feature/x
-  gcommit() { git -C "$gate" -c user.email=test@example.com -c user.name=test commit -q "$@"; }
+  gcommit() { g -C "$gate" commit -q "$@"; }
   echo "hello" > "$gate/app.txt"
   git -C "$gate" add app.txt
   gcommit -m "init"
@@ -150,6 +217,12 @@ if command -v gitleaks >/dev/null 2>&1; then
   git -C "$gate" add app.txt; gcommit -m "leak"
   expect "gate: push of leaked commit blocked" 2 "$(bash_hook secret-gate.sh "$gate" "git push -u origin feature/x")"
   expect "gate: gh pr create blocked"          2 "$(bash_hook secret-gate.sh "$gate" "gh pr create --fill")"
+
+  echo "clean" > "$records/runs.md"; g -C "$worktree" add -A
+  expect "gate: clean specs commit via -C"     0 "$(bash_hook secret-gate.sh "$project" "git -C $worktree commit -m Log")"
+  echo "token = \"$token\"" > "$records/notes.md"
+  expect "gate: specs secret via -C blocked"   2 "$(bash_hook secret-gate.sh "$project" "git -C $worktree add -A && git -C $worktree commit -m Log")"
+  rm "$records/notes.md"
 else
   echo "SKIP  secret gate tests: gitleaks is not installed"
   fail=$((fail + 1))
