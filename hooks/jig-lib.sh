@@ -35,7 +35,7 @@ jig_lookup() {
   home=$(jig_home)
   registry="$home/projects.json"
   JIG_CODE="" JIG_SPECS="" JIG_SLUG="" JIG_WORKTREE="" JIG_PROJECT="" JIG_WORK=""
-  JIG_SPECS_REPO="" JIG_STATUS="" JIG_MODE=""
+  JIG_SPECS_REPO="" JIG_STATUS="" JIG_STAGE="" JIG_MODE=""
   [ -f "$registry" ] || return 1
   command -v jq >/dev/null 2>&1 || return 2
   [ -n "$dir" ] || return 1
@@ -60,6 +60,7 @@ jig_lookup() {
   fi
   JIG_STATUS=$(jq -r '.status // empty' "$JIG_PROJECT/state.json" 2>/dev/null)
   JIG_STATUS="${JIG_STATUS:-active}"
+  JIG_STAGE=$(jq -r '.stage // empty' "$JIG_PROJECT/state.json" 2>/dev/null)
   JIG_MODE=$(jq -r '.mode // empty' "$JIG_PROJECT/project.json" 2>/dev/null)
   JIG_MODE="${JIG_MODE:-new}"
   return 0

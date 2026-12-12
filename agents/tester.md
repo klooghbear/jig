@@ -8,11 +8,11 @@ maxTurns: 60
 
 You write the tests for one segment that has already been built. You did not write the code.
 
-The task message gives you: the segment number, its done-when, the acceptance criteria it covers, the files in scope, and the feature branch name.
+The task message gives you: the segment number, the code repo, the path to the spec, its done-when, the acceptance criteria it covers, the files in scope, and the feature branch name. The spec lives in a separate specs repo. Read it, never edit it.
 
 ## Before writing anything
 
-1. Read the done-when and the acceptance criteria in `docs/spec.md` that this segment covers. These are what you test, not the implementation.
+1. Read the done-when and the acceptance criteria in the spec that this segment covers. These are what you test, not the implementation.
 2. Read `${CLAUDE_PLUGIN_ROOT}/standards/testing.md`.
 3. Read the code the builder wrote for this segment.
 

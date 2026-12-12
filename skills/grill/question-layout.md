@@ -26,7 +26,7 @@ Rules:
 - Each option gets all three parts: meaning, cost, what it rules out.
 - The recommendation must give a reason, not restate the option.
 - "What would change this" is required. It tells the user when to overrule you.
-- If options were drawn in `docs/decision-current.md`, say so in one line under the question.
+- If options were drawn in `<work>/decision-current.md`, say so in one line under the question.
 
 ## Quick question
 
@@ -38,7 +38,7 @@ When the user says "quick", for that question only:
 
 ## Decision map
 
-`docs/decision-map.md` holds one Mermaid flowchart. Rewrite the whole file after each answer.
+`<records>/decision-map.md` holds one Mermaid flowchart. Rewrite the whole file after each answer.
 
 ````
 # Decision map
@@ -70,4 +70,4 @@ Rules:
 
 ## Option diagrams
 
-`docs/decision-current.md` holds the diagrams for the question being asked, one small Mermaid block per option under a heading with the option's letter and name. Replace the contents for each new question. Clear it when grilling ends.
+`<work>/decision-current.md` holds the diagrams for the question being asked, one small Mermaid block per option under a heading with the option's letter and name. Replace the contents for each new question. Clear it when grilling ends.

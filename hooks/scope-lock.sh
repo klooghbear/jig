@@ -90,7 +90,7 @@ case "$agent" in
     # The main conversation (grilling, the orchestrator) and any other agent.
     # While the project is active they keep to its records, so the
     # orchestrator never writes code. Parked or done projects are unlocked.
-    if [ "$JIG_STATUS" != active ]; then
+    if [ "$JIG_STATUS" != active ] || [ "$JIG_STAGE" = done ]; then
       exit 0
     fi
     # Files outside the code repo and the specs checkouts (scratch files,
