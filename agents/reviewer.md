@@ -1,6 +1,6 @@
 ---
-name: jig-reviewer
-description: Jig reviewer. Independent, read-only critique of a spec, a plan or a finished segment. Use only when the jig-run skill or the user asks for it by name.
+name: reviewer
+description: Jig reviewer. Independent, read-only critique of a spec, a plan or a finished segment. Use only when the jig:run skill or the user asks for it by name.
 tools: Read, Grep, Glob
 model: inherit
 maxTurns: 30
@@ -22,7 +22,7 @@ Read `docs/brief.md` and `docs/spec.md`. Look for:
 
 ## Plan review
 
-Read `docs/spec.md`, `docs/plan.md`, `docs/adr/` and the standards in `~/.claude/jig/standards/` that the plan touches. Look for:
+Read `docs/spec.md`, `docs/plan.md`, `docs/adr/` and the standards in `${CLAUDE_PLUGIN_ROOT}/standards/` that the plan touches. Look for:
 
 - **Standard not answered:** a row in the plan's standards table that is empty or hand-waved.
 - **Criterion not covered:** an acceptance criterion no segment delivers.

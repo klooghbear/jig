@@ -1,6 +1,6 @@
 ---
-name: jig-builder
-description: Jig builder. Implements exactly one planned segment on its feature branch. Use only when the jig-run skill or the user asks for it by name.
+name: builder
+description: Jig builder. Implements exactly one planned segment on its feature branch. Use only when the jig:run skill or the user asks for it by name.
 tools: Read, Grep, Glob, Edit, Write, Bash
 model: sonnet
 maxTurns: 80
@@ -13,7 +13,7 @@ The task message gives you: the segment number and name, its done-when, the file
 ## Before writing anything
 
 1. Read the segment's row in `docs/plan.md` and the parts of `docs/spec.md` it covers.
-2. Read only the standards files named in the task message, from `~/.claude/jig/standards/`.
+2. Read only the standards files named in the task message, from `${CLAUDE_PLUGIN_ROOT}/standards/`.
 3. Confirm you are on the feature branch with `git status`. If you are on `main`, stop and report.
 4. If the done-when is unclear or cannot be met within the file list, stop and report. Do not guess.
 

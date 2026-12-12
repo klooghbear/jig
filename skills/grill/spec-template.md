@@ -1,7 +1,7 @@
 # Spec: <project name>
 
 Status: draft
-Workflow version: <contents of ~/.claude/jig/VERSION>
+Workflow version: <"version" from <jig>/.claude-plugin/plugin.json>
 
 ## Summary
 

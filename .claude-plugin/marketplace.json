@@ -1,0 +1,12 @@
+{
+  "name": "jig-local",
+  "description": "Local marketplace for developing the Jig plugin from this repo.",
+  "owner": { "name": "Sebastian Kloogh" },
+  "plugins": [
+    {
+      "name": "jig",
+      "source": "./",
+      "description": "Brief-to-working-result workflow with gates, grilling and scoped agents."
+    }
+  ]
+}

@@ -14,21 +14,21 @@ A hook stops every agent, including you, from committing on `main`.
 
 There is no `.workflow/` folder yet.
 
-1. Check `docs/brief.md` exists. If not, tell the user to copy `~/.claude/jig/templates/brief.md` to `docs/brief.md`, fill it in, and run `/jig-run` again. Stop.
+1. Check `docs/brief.md` exists. If not, tell the user to copy `<jig>/templates/brief.md` to `docs/brief.md`, fill it in, and run `/jig:run` again. Stop.
 2. Check the folder is a git repository with at least one commit on `main`. If not, give the user the commands to run and stop. Do not run them.
-3. Create `.workflow/state.json` with `stage` set to `clarify`, `status` set to `active`, and `workflow_version` from `~/.claude/jig/VERSION`.
+3. Create `.workflow/state.json` with `stage` set to `clarify`, `status` set to `active`, and `workflow_version` from the `version` field of `<jig>/.claude-plugin/plugin.json`.
 4. Create `docs/runs/` and `docs/reviews/`.
 5. Add `.workflow/scope.txt` and `docs/decision-current.md` to `.gitignore`.
-6. Tell the user the project is set up and that the next `/jig-run` starts grilling. Stop.
+6. Tell the user the project is set up and that the next `/jig:run` starts grilling. Stop.
 
 ## clarify
 
-1. Read `~/.claude/skills/jig-grill/SKILL.md` and follow it in **spec mode**. If `pending_changes` is set, this is a return from the gate: grill only on what must change.
+1. Read `<jig>/skills/grill/SKILL.md` and follow it in **spec mode**. If `pending_changes` is set, this is a return from the gate: grill only on what must change.
 2. When `docs/spec.md` is written, set `stage` to `spec-gate`, clear `pending_changes`, log, and stop.
 
 ## spec-gate
 
-1. Hand to `jig-reviewer`:
+1. Hand to `jig:reviewer`:
 
    > Spec review. Inputs: `docs/brief.md`, `docs/spec.md`. Follow the spec review section of your instructions and report in your standard format.
 
@@ -39,12 +39,12 @@ There is no `.workflow/` folder yet.
 
 ## plan
 
-1. Read `~/.claude/skills/jig-grill/SKILL.md` and follow it in **plan mode**. If `pending_changes` is set, grill only on what must change.
+1. Read `<jig>/skills/grill/SKILL.md` and follow it in **plan mode**. If `pending_changes` is set, grill only on what must change.
 2. When `docs/plan.md` is written, set `segments_total` from its segments table, set `stage` to `plan-gate`, clear `pending_changes`, log, and stop.
 
 ## plan-gate
 
-1. Hand to `jig-reviewer`:
+1. Hand to `jig:reviewer`:
 
    > Plan review. Inputs: `docs/spec.md`, `docs/plan.md`, `docs/adr/`. Follow the plan review section of your instructions and report in your standard format.
 
@@ -64,7 +64,7 @@ Runs the current segment once: build, test, check, review. Then moves to the gat
 3. Write `.workflow/scope.txt` from the segment's "Files it may touch": one glob per line, a trailing `/` meaning everything under that folder.
 4. Add one to `attempts`.
 
-**Build.** Hand to `jig-builder`:
+**Build.** Hand to `jig:builder`:
 
 > Segment <N>: <name>. Branch: <branch>.
 > Done when: <done-when>.
@@ -74,7 +74,7 @@ Runs the current segment once: build, test, check, review. Then moves to the gat
 
 If the builder reports Blocked, stop and bring its question to the user. This is not a failed attempt: subtract one from `attempts`.
 
-**Test.** Hand to `jig-tester`:
+**Test.** Hand to `jig:tester`:
 
 > Segment <N>: <name>. Branch: <branch>.
 > Done when: <done-when>.
@@ -86,11 +86,11 @@ If the tester reports a failing test that shows a bug, that is a failed attempt.
 **Check.** Run both yourself:
 
 1. `./check.sh`
-2. `~/.claude/hooks/jig/scope-check.sh main`
+2. `<jig>/hooks/scope-check.sh main`
 
 If either fails, go to "On failure".
 
-**Review.** Hand to `jig-reviewer`:
+**Review.** Hand to `jig:reviewer`:
 
 > Segment review. Segment <N>: <name>. Branch: <branch>.
 > Done when: <done-when>.
@@ -102,7 +102,7 @@ Save the report to `docs/reviews/segment-<N>.md`. If the verdict is "Needs chang
 
 **On failure**
 
-- If `attempts` is less than `3`: log what failed, keep `stage` as `segment`, commit the bookkeeping, and stop. Tell the user attempt <n> of 3 failed and why, and that the next `/jig-run` retries with that as input.
+- If `attempts` is less than `3`: log what failed, keep `stage` as `segment`, commit the bookkeeping, and stop. Tell the user attempt <n> of 3 failed and why, and that the next `/jig:run` retries with that as input.
 - If `attempts` is `3`: set `stage` to `segment-escalated`, log, commit the bookkeeping, and stop. Give the user the three failures side by side and ask how to proceed.
 
 ## segment-gate
@@ -123,15 +123,15 @@ Do nothing until the user decides. Offer three routes and record the choice:
 ## wrap-up
 
 1. Create the branch `feature/docs` from `main`.
-2. Hand to `jig-writer`:
+2. Hand to `jig:writer`:
 
    > Wrap up. The project is built. Finish `README.md`, check `docs/adr/` against what was built, and add `docs/usage.md` only if it is needed. Report in your standard format.
 
 3. Run `./check.sh`.
 4. Set `stage` to `done`, log, and commit the docs and bookkeeping on the branch.
 5. Ask the user to review and merge the branch.
-6. Tell the user the last step is the retro: copy `~/.claude/jig/templates/retro.md` into the `jig` repo's `retros/` folder and fill it in. Offer the figures you have from the run logs: gate send-backs, retries and recorded usage.
+6. Tell the user the last step is the retro: copy `<jig>/templates/retro.md` to `~/.jig/retros/<project>.md` and fill it in. Retros stay local and never go into the jig repo or the project repo. Offer the figures you have from the run logs: gate send-backs, retries and recorded usage.
 
 ## done
 
-Tell the user the project is finished and that the retro is the last step. If they ask to retire the project, give them the steps from `~/.claude/jig/standards/hosting-and-cost.md` to run themselves, then set `status` to `retired`.
+Tell the user the project is finished and that the retro is the last step. If they ask to retire the project, give them the steps from `<jig>/standards/hosting-and-cost.md` to run themselves, then set `status` to `retired`.

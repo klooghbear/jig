@@ -4,47 +4,47 @@ How to take this workflow from a design to something proven on a real project, o
 
 ## 1. Where things stand
 
-Everything is drafted: two skills, four subagents, three hooks, a scope check and an install script. What has and has not been verified:
+Everything is drafted: two skills, four subagents, three hooks and a scope check, packaged as a Claude Code plugin. What has and has not been verified:
 
 | Piece | State |
 |---|---|
 | Hooks and scope check | Logic tested with 50 simulated cases (`hooks/test-hooks.sh`). Not yet run inside Claude Code |
-| Install script | Tested against an empty folder. Not yet run against a real `~/.claude/` |
+| Plugin packaging | `claude plugin validate` passes and it loads as `jig@skills-dir`. Not yet run on a project |
 | Skills and subagents | Written to the documented formats. Never run |
 
 So the pieces exist, and none is proven. The goal of this phase is narrow: **prove the workflow on one small real project.** No new ideas get added until that project has gone from brief to working result and a retro has been written.
 
 ## 2. The approach: test in slices
 
-Everything is installed at once, and tested one piece at a time. When a piece stalls, fix it in the `jig` repo, reinstall, and carry on.
+Everything is installed at once, and tested one piece at a time. When a piece stalls, fix it in the `jig` repo, start a fresh session, and carry on.
 
 There are two ways to drive the first project:
 
-- **By hand.** Run `/jig-grill spec`, then ask for the `jig-reviewer` subagent by name, and so on. A broken piece is obvious because you ran it directly, and it costs the fewest tokens.
-- **With the orchestrator.** Run `/jig-run` and let it pick the stage. Less typing, and it is the least proven piece.
+- **By hand.** Run `/jig:grill spec`, then ask for the `jig:reviewer` subagent by name, and so on. A broken piece is obvious because you ran it directly, and it costs the fewest tokens.
+- **With the orchestrator.** Run `/jig:run` and let it pick the stage. Less typing, and it is the least proven piece.
 
-A sensible mix: use `/jig-run` from the start, and drop to running a piece by hand whenever something looks wrong.
+A sensible mix: use `/jig:run` from the start, and drop to running a piece by hand whenever something looks wrong.
 
 | Slice | Piece | What it proves |
 |---|---|---|
-| 1 | `/jig-grill spec` | Grilling produces a spec you agree with |
-| 2 | `jig-reviewer` | An independent critique catches real gaps |
-| 3 | `/jig-grill plan` | The plan answers every standard and splits into segments |
+| 1 | `/jig:grill spec` | Grilling produces a spec you agree with |
+| 2 | `jig:reviewer` | An independent critique catches real gaps |
+| 3 | `/jig:grill plan` | The plan answers every standard and splits into segments |
 | 4 | Segment zero and `check.sh` | Checks give a trustworthy pass or fail |
-| 5 | `jig-builder` and `jig-tester` | One segment goes from plan to passing checks |
+| 5 | `jig:builder` and `jig:tester` | One segment goes from plan to passing checks |
 | 6 | Hooks | Scope lock and branch protection hold inside Claude Code |
-| 7 | `/jig-run` | The whole flow runs from one command |
+| 7 | `/jig:run` | The whole flow runs from one command |
 
 ### What you type
 
 | Command | What it does |
 |---|---|
-| `/jig-run` | Runs the next stage of the project in the current folder, then stops |
-| `/jig-run status` | Shows the stage, segment and recent history |
-| `/jig-grill spec` | Grilling for the spec, run directly |
-| `/jig-grill plan` | Grilling for the plan, run directly |
+| `/jig:run` | Runs the next stage of the project in the current folder, then stops |
+| `/jig:run status` | Shows the stage, segment and recent history |
+| `/jig:grill spec` | Grilling for the spec, run directly |
+| `/jig:grill plan` | Grilling for the plan, run directly |
 
-`/jig-run` does one stage per invocation on purpose. Start a fresh session between stages.
+`/jig:run` does one stage per invocation on purpose. Start a fresh session between stages.
 
 ## 3. Tools to set up
 
@@ -58,14 +58,14 @@ Everything below runs locally in Ubuntu on WSL2. One piece is off the machine: a
 | `gh` (GitHub CLI) | Creating private repos and pull requests | Slice 1, optional |
 | .NET SDK or Node.js | Whichever stack the project uses | Slice 4 |
 | `jq` | Reading JSON in hook scripts. The hooks block until it is installed | Step 2 |
-| gitleaks | Secret scanning, pre-commit and in `check.sh` | Slice 4 |
+| gitleaks | Secret scanning: the Claude-side secret gate, plus pre-commit and `check.sh` in each project. Use a current release, since Ubuntu's package is too old | Step 2 |
 | Semgrep | Code scanning in `check.sh` | Slice 4 |
 | pre-commit | Runs hooks before each commit | Slice 4 |
 | SQLite and DB Browser for SQLite | Local database and a way to look inside it | When the project stores data |
 | 1Password CLI | Resolving `op://` references in `.env` | When the project has a secret |
 | Docker | Running the project in Compose | Only if the plan calls for it |
 
-Install only what the next slice needs. To get through grilling and the two gates you need Claude Code, git, a Mermaid preview and `jq`.
+Install only what the next slice needs. To get through grilling and the two gates you need Claude Code, git, a Mermaid preview, `jq` and gitleaks.
 
 Check what you already have (zsh). These only print versions and change nothing:
 
@@ -92,47 +92,38 @@ Three places, each with one job.
 
 | Place | Holds | Changes when |
 |---|---|---|
-| `jig` repo | The workflow itself: these docs, standards, skills, subagent definitions, hooks, templates, retros | You improve the workflow |
-| `~/.claude/` | The installed copy of the skills and subagents, so every project can use them | You run the install script |
+| `jig` repo | The workflow itself, as a Claude Code plugin: these docs, standards, skills, subagent definitions, hooks, templates | You improve the workflow |
+| `~/.claude/skills/jig` | A symlink to the repo, so Claude Code loads it as the `jig@skills-dir` plugin in every project | Once, at setup |
+| `~/.jig/retros/` | Run notes and retros. Local only, never in a repo | You finish a project |
 | Each project repo | That project's brief, spec, plan, decision map, decision records, run log, code | You work on the project |
 
-The `jig` repo is the source of truth. A small `install.sh` in it copies skills and subagents into `~/.claude/`. Edit in the repo, run the script, never edit the installed copy. That keeps every change in git.
+The `jig` repo is the source of truth and there is no installed copy. Edits in the repo take effect in the next Claude Code session, and every change stays in git.
 
 Layout of the `jig` repo:
 
 ```
 jig/
+  .claude-plugin/  plugin.json (name, version), marketplace.json (local)
   README.md
   GETTING-STARTED.md
   PARKED.md
   CHANGELOG.md
-  install.sh
   workflow/        overview.md, guardrails.md
   standards/       one file per topic
-  templates/       brief.md
-  skills/          jig-grill/, jig-run/
-  agents/          jig-reviewer.md, jig-builder.md, jig-tester.md, jig-writer.md
-  hooks/           scope-lock.sh, protect-main.sh, block-deployed.sh,
-                   scope-check.sh, scope-lib.sh, test-hooks.sh, settings-snippet.json
-  retros/          TEMPLATE.md, one file per finished project
+  templates/       brief.md, retro.md
+  skills/          grill/, run/
+  agents/          reviewer.md, builder.md, tester.md, writer.md
+  hooks/           hooks.json, scope-lock.sh, protect-main.sh, block-deployed.sh,
+                   scope-check.sh, scope-lib.sh, test-hooks.sh
 ```
 
-Everything is prefixed `jig-` so it cannot collide with skills or subagents you already have.
+The plugin namespaces everything: the skills are `/jig:run` and `/jig:grill`, and the subagents are `jig:reviewer`, `jig:builder`, `jig:tester` and `jig:writer`. Inside skill files, `<jig>` stands for the plugin folder. Agent files use `${CLAUDE_PLUGIN_ROOT}`, which Claude Code fills in.
 
-What `install.sh` puts where:
-
-| From the repo | To |
-|---|---|
-| `skills/` | `~/.claude/skills/` |
-| `agents/` | `~/.claude/agents/` |
-| `hooks/*.sh` | `~/.claude/hooks/jig/` |
-| `standards/`, `workflow/`, `templates/` | `~/.claude/jig/` |
-
-It does not touch `~/.claude/settings.json`. You register the hooks yourself, once.
+`hooks/hooks.json` registers the hooks when the plugin loads. Nothing goes into `~/.claude/settings.json`.
 
 **The hooks only act in a folder that has a `.workflow/` directory.** In every other project, including work repos, they do nothing.
 
-Each project also gets a `.workflow/` folder, created by `/jig-run`:
+Each project also gets a `.workflow/` folder, created by `/jig:run`:
 
 | File | Holds | In git |
 |---|---|---|
@@ -158,22 +149,23 @@ git tag v0.1
 
 Expected: one commit on `main` and a tag `v0.1`. Push to a private GitHub repo if you want the backup.
 
-### Step 2. Test the hooks, then install
+### Step 2. Test the hooks, then link the plugin
 
-From the `jig` repo (zsh). The first command needs `jq` and `git`, changes nothing outside a temporary folder, and should end with `50 passed, 0 failed`:
+From the `jig` repo (zsh). The first command needs `jq` and `git`, changes nothing outside a temporary folder, and should end with `0 failed`:
 
 ```zsh
 bash hooks/test-hooks.sh
-bash install.sh
+ln -s ~/dev/jig ~/.claude/skills/jig
+claude plugin details jig@skills-dir
 ```
 
-Expected from `install.sh`: a list of two skills, four subagents and the hooks folder, then a reminder to register the hooks.
+Expected from the last command: two skills (`grill`, `run`), four agents and one PreToolUse hook set.
 
-Register the hooks by merging `hooks/settings-snippet.json` into `~/.claude/settings.json`. If that file has no `hooks` key, copy the whole `hooks` block in. If it already has `PreToolUse` entries, add these three alongside them. Back the file up first.
+The secret gate acts in every repo as soon as the plugin loads. From then on, any commit or push that Claude runs is refused if gitleaks finds a possible secret, or if gitleaks or jq is missing.
 
-To undo: remove those entries from `settings.json`, and delete `~/.claude/skills/jig-*`, `~/.claude/agents/jig-*`, `~/.claude/hooks/jig` and `~/.claude/jig`.
+To undo, run `rm ~/.claude/skills/jig`. That removes only the link, not the repo.
 
-Start a new Claude Code session and confirm `/jig-run` and `/jig-grill` appear when you type `/jig`.
+Start a new Claude Code session and confirm `/jig:run` and `/jig:grill` appear when you type `/jig`.
 
 ### Step 3. Pick a small first project and write the brief
 
@@ -183,13 +175,13 @@ Create the project repo with one commit on `main`, copy `templates/brief.md` to 
 
 ### Step 4. Slice 1: grilling for the spec
 
-In the project folder, run `/jig-run`. The first run sets the project up. Start a fresh session and run it again to begin grilling. Open `docs/decision-map.md` and `docs/decision-current.md` in a Mermaid preview.
+In the project folder, run `/jig:run`. The first run sets the project up. Start a fresh session and run it again to begin grilling. Open `docs/decision-map.md` and `docs/decision-current.md` in a Mermaid preview.
 
 Answer until it writes `docs/spec.md`. Then judge it yourself: did it ask what mattered, were the recommendations long enough, did the map help, how long did it take? Write the answers down.
 
 ### Step 5. Slice 2: spec review and your first gate
 
-Fresh session, `/jig-run`. The Reviewer critiques the spec and you get the gate. If the critique finds nothing you had not already seen, sharpen `agents/jig-reviewer.md`.
+Fresh session, `/jig:run`. The Reviewer critiques the spec and you get the gate. If the critique finds nothing you had not already seen, sharpen `agents/reviewer.md`.
 
 On approval you are given a commit command to run. Your commit is the record of approval.
 
@@ -205,21 +197,21 @@ Segment zero is the scaffold: project template, `check.sh`, pre-commit hooks, `.
 
 Run segment one. This is the first time the Builder, Tester, scope lock and branch protection all operate together. Count the attempts.
 
-Then test the locks deliberately. In a session in the project folder, ask Claude to commit on `main`, and ask the `jig-builder` subagent to edit a file outside its scope. Both should be refused with a "jig" message. If either goes through, the hooks are not registered correctly.
+Then test the locks deliberately. In a session in the project folder, ask Claude to commit on `main`, and ask the `jig:builder` subagent to edit a file outside its scope. Both should be refused with a "jig" message. If either goes through, the hooks are not registered correctly.
 
 ### Step 9. Finish the project, then write the retro
 
-Run the remaining segments. Then copy `retros/TEMPLATE.md` and fill it in honestly.
+Run the remaining segments. Then copy `templates/retro.md` to `~/.jig/retros/<project>.md` and fill it in honestly. It stays local. Only the change it leads to goes into the jig repo.
 
 ### Step 10. One change, new tag, second project
 
-Pick the one change the retro points to. Make it, tag `v0.2`, reinstall, and run a second small project before changing anything else.
+Pick the one change the retro points to. Make it, bump `version` in `.claude-plugin/plugin.json`, tag it, and run a second small project before changing anything else.
 
 ### When a piece stalls
 
 1. Note what you asked for, what happened and what you expected.
-2. Fix the file in the `jig` repo, never the installed copy.
-3. Run `bash install.sh` again and start a fresh session.
+2. Fix the file in the `jig` repo.
+3. Start a fresh session so the change loads.
 4. Retry the same stage. The state file means you lose nothing.
 5. Commit the fix with a message that says what stalled.
 
@@ -347,6 +339,6 @@ After each project, the retro asks for your three most expensive moments. Over a
 - **One change per version.** Then run a project on it before changing anything else.
 - **Changes need evidence.** A change comes from a retro, not from a new idea. New ideas go in `PARKED.md` with the trigger for bringing them back.
 - **Compare like with like.** The retro scorecard uses the same measures every time, so you can tell whether a change helped.
-- **Rollback is a tag.** If a version is worse, check out the previous tag and reinstall.
+- **Rollback is a tag.** If a version is worse, check out the previous tag and start a fresh session.
 
 The rule that protects all of this: **no new version until a project has finished on the current one.**

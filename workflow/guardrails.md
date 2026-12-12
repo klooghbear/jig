@@ -10,7 +10,7 @@ The orchestrator is a model following instructions, so a rule it is merely told 
 |---|---|---|
 | Instruction | Written into a skill or subagent definition. Usually followed, can be missed | Run log, dependencies, retry limit |
 | Tool list | Each subagent is defined with the tools it may use | Permissions |
-| Hook | A script that runs before an action and can refuse it | Scope lock, no commits to `main`, no commands against deployed environments |
+| Hook | A script that runs before an action and can refuse it | Secret gate, scope lock, no commits to `main`, no commands against deployed environments |
 
 Use the strongest level a rule can take. A branch rule on the remote, where the plan allows it, is a fourth lock outside Claude entirely.
 
@@ -34,10 +34,10 @@ Use the strongest level a rule can take. A branch rule on the remote, where the 
 |---|---|---|---|
 | Grilling skill, spec mode | Brief, repo | Spec and decision map | Nothing |
 | Grilling skill, plan mode | Spec, repo | Plan and decision records | Nothing |
-| `jig-builder` | Everything | Code within the segment's scope, on its feature branch | Build, local run, `check.sh` |
-| `jig-tester` | Everything | Test files within the segment's scope | Tests |
-| `jig-reviewer` | Everything | Nothing. Its report is saved by the orchestrator | Nothing |
-| `jig-writer` | Everything | `README.md`, `CHANGELOG.md`, `docs/` | Nothing |
+| `jig:builder` | Everything | Code within the segment's scope, on its feature branch | Build, local run, `check.sh` |
+| `jig:tester` | Everything | Test files within the segment's scope | Tests |
+| `jig:reviewer` | Everything | Nothing. Its report is saved by the orchestrator | Nothing |
+| `jig:writer` | Everything | `README.md`, `CHANGELOG.md`, `docs/` | Nothing |
 
 The grilling skill runs in the main conversation because it has to talk to you. Builder, Tester, Reviewer and Writer are subagents with their own context and tool list.
 
@@ -51,11 +51,14 @@ No agent may:
 
 | Hook | Blocks | Known gap |
 |---|---|---|
+| `secret-gate.sh` | Any `git commit`, `git push` or `gh pr create` that Claude runs when gitleaks finds a possible secret in it. It scans staged, changed and new untracked files for a commit, and every local commit not on a remote for a push. It also refuses when jq or gitleaks is missing or a scan errors | Only sees commands Claude runs, so a commit you make in a terminal relies on the project's pre-commit hook. Matches command text, so a disguised command could slip past. gitleaks finds keys and tokens, not personal details, unless you add your own rules |
 | `scope-lock.sh` | Subagent edits outside the segment's scope, outside the project, or to `.workflow/` | Only sees the Edit and Write tools. A file written by a shell command is caught later by `scope-check.sh`, which compares every changed file against the scope |
 | `protect-main.sh` | Commits and history changes on `main`, pushes to `main`, force pushes, `gh pr merge`, deleting `main` | Matches command text, so an unusual phrasing could slip through. A commit message that quotes a blocked command is refused by mistake |
 | `block-deployed.sh` | Cloud and remote commands (`aws`, `az`, `gcloud`, `kubectl`, `helm`, `ssh`, `scp`), Terraform commands that change infrastructure, `docker push`, the 1Password CLI | Matches command text. It is a seatbelt, not a sandbox |
 
-All three do nothing in a folder without a `.workflow/` directory. `hooks/test-hooks.sh` runs 50 cases against them.
+`secret-gate.sh` acts in every repo, because a leaked secret costs the same in any of them. The other three do nothing in a folder without a `.workflow/` directory. `hooks/test-hooks.sh` runs 64 cases against them.
+
+The secret gate uses the repo's own `.gitleaks.toml` when it has one. Otherwise it uses `~/.jig/gitleaks.toml` if that exists, else gitleaks' default rules. Copy `templates/gitleaks-personal.toml` there to add rules for your own details. That file stays on your machine, because it describes what you want kept out of repos.
 
 Because agents cannot use the 1Password CLI, an agent cannot start an app that needs a real secret. You run that yourself.
 

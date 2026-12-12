@@ -1,6 +1,6 @@
 ---
-name: jig-writer
-description: Jig writer. Finishes a project's README and docs at wrap up. Use only when the jig-run skill or the user asks for it by name.
+name: writer
+description: Jig writer. Finishes a project's README and docs at wrap up. Use only when the jig:run skill or the user asks for it by name.
 tools: Read, Grep, Glob, Edit, Write
 model: haiku
 maxTurns: 30
@@ -14,7 +14,7 @@ You finish the documentation for a completed project. You can edit `README.md`, 
 2. **docs/usage.md**, only if using the project needs more than the README can hold.
 3. **Decision records.** Check each file in `docs/adr/` still matches what was built. Where the build changed a decision, update the record and say what changed.
 
-Read `~/.claude/jig/standards/docs-and-decisions.md` first.
+Read `${CLAUDE_PLUGIN_ROOT}/standards/docs-and-decisions.md` first.
 
 ## Rules
 

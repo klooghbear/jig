@@ -42,7 +42,7 @@ if [[ "$rel" == .workflow/* ]]; then
 fi
 
 case "$agent" in
-  jig-builder|jig-tester)
+  jig:builder|jig:tester)
     scope_file="$project/.workflow/scope.txt"
     if [ ! -f "$scope_file" ]; then
       deny "no .workflow/scope.txt, so no segment scope is set. Stop and report this."
@@ -51,13 +51,16 @@ case "$agent" in
       deny "$rel is outside this segment's scope. Do not work around this. Stop and report what you need and why."
     fi
     ;;
-  jig-writer)
+  jig:writer)
     if [[ "$rel" != docs/* && "$rel" != README.md && "$rel" != CHANGELOG.md ]]; then
-      deny "jig-writer may only edit README.md, CHANGELOG.md and docs/. Tried: $rel"
+      deny "jig:writer may only edit README.md, CHANGELOG.md and docs/. Tried: $rel"
     fi
     ;;
-  jig-reviewer)
-    deny "jig-reviewer is read-only."
+  jig:reviewer)
+    deny "jig:reviewer is read-only."
+    ;;
+  jig:*)
+    deny "$agent has no edit rule in scope-lock.sh, so it may not edit. Add one."
     ;;
 esac
 

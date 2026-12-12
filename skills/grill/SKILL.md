@@ -1,11 +1,13 @@
 ---
-name: jig-grill
-description: Jig grilling. Interviews the user one decision at a time until both sides share the same picture, then writes the project spec or plan. Run as /jig-grill spec or /jig-grill plan.
+name: grill
+description: Jig grilling. Interviews the user one decision at a time until both sides share the same picture, then writes the project spec or plan. Run as /jig:grill spec or /jig:grill plan.
 argument-hint: [spec|plan]
 disable-model-invocation: true
 ---
 
 # Grilling
+
+`<jig>` in this file, and in every Jig file you read from here, means the Jig plugin folder: `${CLAUDE_PLUGIN_ROOT}`. Expand it to that path before using it.
 
 Mode: `$ARGUMENTS`
 
@@ -18,9 +20,9 @@ Your job is to interview the user relentlessly, one decision at a time, until yo
 1. Check the inputs exist. Stop and say what is missing if they do not.
    - **spec mode:** `docs/brief.md`
    - **plan mode:** `docs/spec.md`, marked approved in `.workflow/state.json` if that file exists
-2. Read `~/.claude/skills/jig-grill/checklist.md`. It lists the topics this mode must cover and which standards file belongs to each.
+2. Read `<jig>/skills/grill/checklist.md`. It lists the topics this mode must cover and which standards file belongs to each.
 3. If `docs/decision-map.md` already exists with open decisions, this is a resumed session. Read it and the draft output, say where you are picking up, and continue. Do not re-ask settled decisions.
-4. Otherwise build the decision tree: the decisions this project needs, and which depend on which. Write it to `docs/decision-map.md` using the format in `~/.claude/skills/jig-grill/question-layout.md`.
+4. Otherwise build the decision tree: the decisions this project needs, and which depend on which. Write it to `docs/decision-map.md` using the format in `<jig>/skills/grill/question-layout.md`.
 5. Tell the user, in a few lines: how many decisions you expect, which ones you are taking as given from the brief, the spec or the standards, and that they can say "quick" for a short question or "park" to leave one open. Ask them to open `docs/decision-map.md` and `docs/decision-current.md` in a Mermaid preview.
 
 ## Asking
@@ -45,8 +47,8 @@ Your job is to interview the user relentlessly, one decision at a time, until yo
 
 Stop asking when every checklist topic is settled or explicitly parked, and no open node remains on the map.
 
-- **spec mode:** write `docs/spec.md` from `~/.claude/skills/jig-grill/spec-template.md`.
-- **plan mode:** write `docs/plan.md` from `~/.claude/skills/jig-grill/plan-template.md`, plus one decision record in `docs/adr/` for each choice the docs standard requires one for.
+- **spec mode:** write `docs/spec.md` from `<jig>/skills/grill/spec-template.md`.
+- **plan mode:** write `docs/plan.md` from `<jig>/skills/grill/plan-template.md`, plus one decision record in `docs/adr/` for each choice the docs standard requires one for.
 
 Then:
 

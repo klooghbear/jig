@@ -1,6 +1,6 @@
 # Grilling checklist
 
-Standards live in `~/.claude/jig/standards/`. Read a file when its topic comes up, not before.
+Standards live in `<jig>/standards/`. Read a file when its topic comes up, not before.
 
 A topic is covered when it has a decision, or an explicit "not needed, because...".
 
@@ -41,7 +41,7 @@ How it gets built. Every row must be answered.
 | Docs | `docs-and-decisions.md` | Which decision records are needed |
 | Segments | `workflow/overview.md` | Ordered list. Segment zero is the scaffold. Each has a done-when and a file list |
 
-`workflow/` files live in `~/.claude/jig/workflow/`.
+`workflow/` files live in `<jig>/workflow/`.
 
 ## Sizing segments
 

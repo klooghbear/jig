@@ -1,0 +1,19 @@
+# Personal gitleaks rules for the Jig secret gate.
+# Copy to ~/.jig/gitleaks.toml and edit there. Never commit your copy:
+# it names exactly what you want kept out of repos.
+# A repo with its own .gitleaks.toml uses that file instead of this one.
+
+[extend]
+useDefault = true   # keep all of gitleaks' built-in rules
+
+# Example: block your home street address. Replace the regex with your own.
+# [[rules]]
+# id = "personal-address"
+# description = "Home address"
+# regex = '''(?i)42\s+example\s+street'''
+
+# Example: block private IPs from your home network.
+# [[rules]]
+# id = "home-network-ip"
+# description = "Home LAN address"
+# regex = '''\b192\.168\.1\.\d{1,3}\b'''

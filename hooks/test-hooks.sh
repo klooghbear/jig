@@ -76,25 +76,26 @@ expect "deploy: docker push blocked"         2 "$(bash_hook block-deployed.sh "$
 expect "deploy: tests allowed"               0 "$(bash_hook block-deployed.sh "$project" 'dotnet test')"
 expect "deploy: inert outside workflow"      0 "$(bash_hook block-deployed.sh "$plain" 'aws s3 ls')"
 
-expect "scope: builder in scope"             0 "$(edit_hook "$project" jig-builder "$project/src/goals/Goal.cs")"
-expect "scope: builder nested in scope"      0 "$(edit_hook "$project" jig-builder "$project/src/goals/models/Week.cs")"
-expect "scope: builder relative path"        0 "$(edit_hook "$project" jig-builder "src/goals/Goal.cs")"
-expect "scope: builder exact file"           0 "$(edit_hook "$project" jig-builder "$project/check.sh")"
-expect "scope: builder out of scope"         2 "$(edit_hook "$project" jig-builder "$project/src/history/History.cs")"
-expect "scope: builder escapes with dots"    2 "$(edit_hook "$project" jig-builder "$project/src/goals/../history/History.cs")"
-expect "scope: builder outside project"      2 "$(edit_hook "$project" jig-builder "$plain/notes.md")"
-expect "scope: builder edits scope file"     2 "$(edit_hook "$project" jig-builder "$project/.workflow/scope.txt")"
-expect "scope: tester in scope"              0 "$(edit_hook "$project" jig-tester "$project/tests/goals/GoalTests.cs")"
-expect "scope: writer docs allowed"          0 "$(edit_hook "$project" jig-writer "$project/docs/usage.md")"
-expect "scope: writer readme allowed"        0 "$(edit_hook "$project" jig-writer "$project/README.md")"
-expect "scope: writer code blocked"          2 "$(edit_hook "$project" jig-writer "$project/src/goals/Goal.cs")"
-expect "scope: reviewer blocked"             2 "$(edit_hook "$project" jig-reviewer "$project/docs/review.md")"
+expect "scope: builder in scope"             0 "$(edit_hook "$project" jig:builder "$project/src/goals/Goal.cs")"
+expect "scope: builder nested in scope"      0 "$(edit_hook "$project" jig:builder "$project/src/goals/models/Week.cs")"
+expect "scope: builder relative path"        0 "$(edit_hook "$project" jig:builder "src/goals/Goal.cs")"
+expect "scope: builder exact file"           0 "$(edit_hook "$project" jig:builder "$project/check.sh")"
+expect "scope: builder out of scope"         2 "$(edit_hook "$project" jig:builder "$project/src/history/History.cs")"
+expect "scope: builder escapes with dots"    2 "$(edit_hook "$project" jig:builder "$project/src/goals/../history/History.cs")"
+expect "scope: builder outside project"      2 "$(edit_hook "$project" jig:builder "$plain/notes.md")"
+expect "scope: builder edits scope file"     2 "$(edit_hook "$project" jig:builder "$project/.workflow/scope.txt")"
+expect "scope: tester in scope"              0 "$(edit_hook "$project" jig:tester "$project/tests/goals/GoalTests.cs")"
+expect "scope: writer docs allowed"          0 "$(edit_hook "$project" jig:writer "$project/docs/usage.md")"
+expect "scope: writer readme allowed"        0 "$(edit_hook "$project" jig:writer "$project/README.md")"
+expect "scope: writer code blocked"          2 "$(edit_hook "$project" jig:writer "$project/src/goals/Goal.cs")"
+expect "scope: reviewer blocked"             2 "$(edit_hook "$project" jig:reviewer "$project/docs/review.md")"
+expect "scope: unknown jig agent blocked"  2 "$(edit_hook "$project" jig:planner "$project/docs/plan.md")"
 expect "scope: main conversation allowed"    0 "$(edit_hook "$project" "" "$project/.workflow/state.json")"
 expect "scope: other subagent allowed"       0 "$(edit_hook "$project" Explore "$project/notes.md")"
-expect "scope: inert outside workflow"       0 "$(edit_hook "$plain" jig-builder "$plain/anything.txt")"
+expect "scope: inert outside workflow"       0 "$(edit_hook "$plain" jig:builder "$plain/anything.txt")"
 
 rm "$project/.workflow/scope.txt"
-expect "scope: builder with no scope file"   2 "$(edit_hook "$project" jig-builder "$project/src/goals/Goal.cs")"
+expect "scope: builder with no scope file"   2 "$(edit_hook "$project" jig:builder "$project/src/goals/Goal.cs")"
 printf 'src/goals/\ntests/goals/*\n' > "$project/.workflow/scope.txt"
 
 cd "$project" || exit 1
@@ -110,6 +111,49 @@ mkdir -p src/history
 echo "x" > src/history/History.cs
 "$here/scope-check.sh" main >/dev/null 2>&1
 expect "check: out-of-scope change fails"    1 $?
+
+# Secret gate. The fake token is built at run time so this file holds no secret.
+if command -v gitleaks >/dev/null 2>&1; then
+  gate="$work/gate"
+  mkdir -p "$gate"
+  git -C "$gate" init -q -b feature/x
+  gcommit() { git -C "$gate" -c user.email=test@example.com -c user.name=test commit -q "$@"; }
+  echo "hello" > "$gate/app.txt"
+  git -C "$gate" add app.txt
+  gcommit -m "init"
+  token="ghp_$(head -c 500 /dev/urandom | tr -dc 'A-Za-z0-9' | head -c 36)"
+
+  expect "gate: unrelated command allowed"     0 "$(bash_hook secret-gate.sh "$gate" "git status")"
+  expect "gate: clean push allowed"            0 "$(bash_hook secret-gate.sh "$gate" "git push origin feature/x")"
+  echo "more" >> "$gate/app.txt"; git -C "$gate" add app.txt
+  expect "gate: clean commit allowed"          0 "$(bash_hook secret-gate.sh "$gate" "git commit -m ok")"
+  gcommit -m "more"
+  expect "gate: not a repo allowed"            0 "$(bash_hook secret-gate.sh "$plain" "git commit -m x")"
+
+  echo "token = \"$token\"" > "$gate/conf.txt"
+  echo "conf.txt" > "$gate/.gitignore"
+  git -C "$gate" add .gitignore
+  expect "gate: ignored secret allowed"        0 "$(bash_hook secret-gate.sh "$gate" "git commit -m ignore")"
+  gcommit -m "ignore"
+
+  echo "token = \"$token\"" > "$gate/new.txt"
+  expect "gate: untracked secret blocked"      2 "$(bash_hook secret-gate.sh "$gate" "git add . && git commit -m new")"
+  git -C "$gate" add new.txt
+  expect "gate: staged secret blocked"         2 "$(bash_hook secret-gate.sh "$gate" "git commit -m new")"
+  expect "gate: commit via -C blocked"         2 "$(bash_hook secret-gate.sh "$plain" "git -C $gate commit -m new")"
+  expect "gate: commit via cd blocked"         2 "$(bash_hook secret-gate.sh "$plain" "cd \"$gate\" && git commit -m new")"
+  expect "gate: missing gitleaks blocks"       2 "$(jq -n --arg cwd "$gate" '{cwd: $cwd, tool_name: "Bash", tool_input: {command: "git commit -m x"}}' | PATH=/usr/bin:/bin "$here/secret-gate.sh" 2>/dev/null; echo $?)"
+  git -C "$gate" rm -q --cached new.txt; rm "$gate/new.txt"
+
+  echo "token = \"$token\"" >> "$gate/app.txt"
+  expect "gate: unstaged secret with -a blocked" 2 "$(bash_hook secret-gate.sh "$gate" "git commit -am edit")"
+  git -C "$gate" add app.txt; gcommit -m "leak"
+  expect "gate: push of leaked commit blocked" 2 "$(bash_hook secret-gate.sh "$gate" "git push -u origin feature/x")"
+  expect "gate: gh pr create blocked"          2 "$(bash_hook secret-gate.sh "$gate" "gh pr create --fill")"
+else
+  echo "SKIP  secret gate tests: gitleaks is not installed"
+  fail=$((fail + 1))
+fi
 
 echo "$pass passed, $fail failed"
 if [ "$fail" -gt 0 ]; then

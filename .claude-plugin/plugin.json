@@ -1,0 +1,7 @@
+{
+  "name": "jig",
+  "version": "0.2.0",
+  "description": "Takes a brief for a new project through spec, plan and build segments, with single-purpose agents and a human decision at every gate.",
+  "author": { "name": "Sebastian Kloogh" },
+  "license": "UNLICENSED"
+}

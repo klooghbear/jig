@@ -1,11 +1,13 @@
 ---
-name: jig-run
-description: Jig orchestrator. Runs the next stage of a project from its state file, hands work to the right subagent, and stops at every gate. Run as /jig-run, or /jig-run status.
+name: run
+description: Jig orchestrator. Runs the next stage of a project from its state file, hands work to the right subagent, and stops at every gate. Run as /jig:run, or /jig:run status.
 argument-hint: [status]
 disable-model-invocation: true
 ---
 
 # Orchestrator
+
+`<jig>` in this file, and in every Jig file you read from here, means the Jig plugin folder: `${CLAUDE_PLUGIN_ROOT}`. Expand it to that path before using it.
 
 Argument: `$ARGUMENTS`
 
@@ -13,18 +15,18 @@ You run one project through Jig. You decide what happens next from the state fil
 
 ## Every time you are invoked
 
-1. Read `.workflow/state.json`. If there is no `.workflow/` folder, this is a new project: follow "Starting a project" in `~/.claude/skills/jig-run/stages.md`.
+1. Read `.workflow/state.json`. If there is no `.workflow/` folder, this is a new project: follow "Starting a project" in `<jig>/skills/run/stages.md`.
 2. If the argument is `status`, print the stage, segment, attempts and the last three history entries. Then stop.
 3. If `status` in the state file is `parked`, ask whether to resume. If not, stop.
-4. Read the section for the current stage in `~/.claude/skills/jig-run/stages.md` and do exactly that stage.
+4. Read the section for the current stage in `<jig>/skills/run/stages.md` and do exactly that stage.
 5. Update the state file and append a run log entry.
-6. Stop. Tell the user what happened in a few lines and what the next `/jig-run` will do. Recommend a fresh session before the next stage.
+6. Stop. Tell the user what happened in a few lines and what the next `/jig:run` will do. Recommend a fresh session before the next stage.
 
 **One stage per invocation.** Do not carry on into the next stage, even if it looks quick. Fresh sessions keep cost down, and the state file is the memory.
 
 ## Handing work to a subagent
 
-Use the named subagent: `jig-reviewer`, `jig-builder`, `jig-tester` or `jig-writer`. Never do their work yourself and never use a general-purpose agent in their place.
+Use the named subagent: `jig:reviewer`, `jig:builder`, `jig:tester` or `jig:writer`. Never do their work yourself and never use a general-purpose agent in their place.
 
 A subagent starts with no context. Its task message must contain everything it needs and nothing else. Use the handover templates in `stages.md`. Do not paste file contents into the message. Give paths.
 
@@ -44,7 +46,7 @@ Never treat silence, a question or "looks fine I guess" as approval. Ask again p
 ## Checks are run by you, with tools
 
 - `./check.sh` decides whether checks pass. Run it yourself. Never ask a subagent whether checks pass and never judge it by reading code.
-- `~/.claude/hooks/jig/scope-check.sh` decides whether a segment stayed in scope. Run it yourself.
+- `<jig>/hooks/scope-check.sh` decides whether a segment stayed in scope. Run it yourself.
 - Report only results you saw in this session.
 
 ## Retry limit

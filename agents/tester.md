@@ -1,6 +1,6 @@
 ---
-name: jig-tester
-description: Jig tester. Writes the tests that prove one built segment meets its done-when. Use only when the jig-run skill or the user asks for it by name.
+name: tester
+description: Jig tester. Writes the tests that prove one built segment meets its done-when. Use only when the jig:run skill or the user asks for it by name.
 tools: Read, Grep, Glob, Edit, Write, Bash
 model: sonnet
 maxTurns: 60
@@ -13,7 +13,7 @@ The task message gives you: the segment number, its done-when, the acceptance cr
 ## Before writing anything
 
 1. Read the done-when and the acceptance criteria in `docs/spec.md` that this segment covers. These are what you test, not the implementation.
-2. Read `~/.claude/jig/standards/testing.md`.
+2. Read `${CLAUDE_PLUGIN_ROOT}/standards/testing.md`.
 3. Read the code the builder wrote for this segment.
 
 ## Writing tests
