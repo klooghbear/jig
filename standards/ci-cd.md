@@ -2,7 +2,7 @@
 
 ## Required: one check command per project
 
-Every project has a single script, `./check.sh`, that runs locally and exits non-zero on any failure:
+Every project has a single check command that runs locally and exits non-zero on any failure. In a new project it is a script, `./check.sh`, in the code repo, and it runs:
 
 1. Build
 2. Lint and format check
@@ -16,6 +16,7 @@ This script is what the "Checks pass?" decision reads. It prints a short summary
 ## Rules
 
 - `check.sh` is created in segment zero, before any feature work.
+- In an existing repo, Jig uses the check the repo already has, recorded as `check` in the project's `project.json`, or a `check.sh` kept in the project's specs folder. Segment zero confirms it passes on `main`. Jig does not add a `check.sh` to a repo it does not own.
 - A pre-push hook runs it, so nothing reaches the remote without passing.
 - No agent may report that checks pass without having run the script in that session.
 

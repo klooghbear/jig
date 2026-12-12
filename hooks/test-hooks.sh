@@ -142,7 +142,7 @@ expect "scope: writer readme allowed"        0 "$(edit_hook "$project" jig:write
 expect "scope: writer code blocked"          2 "$(edit_hook "$project" jig:writer "$project/src/goals/Goal.cs")"
 expect "scope: writer records blocked"       2 "$(edit_hook "$project" jig:writer "$records/adr/0001-x.md")"
 expect "scope: reviewer blocked"             2 "$(edit_hook "$project" jig:reviewer "$project/docs/review.md")"
-expect "scope: unknown jig agent blocked"  2 "$(edit_hook "$project" jig:planner "$project/docs/plan.md")"
+expect "scope: unknown jig agent blocked"  2 "$(edit_hook "$project" jig:planner "$project/docs/notes.md")"
 expect "scope: main edits records"           0 "$(edit_hook "$project" "" "$records/spec.md")"
 expect "scope: main edits work file"         0 "$(edit_hook "$project" "" "$JIG_HOME/work/goals/decision-current.md")"
 expect "scope: main edits registry"          0 "$(edit_hook "$project" "" "$JIG_HOME/projects.json")"

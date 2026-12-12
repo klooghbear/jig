@@ -8,7 +8,7 @@ Everything is drafted: two skills, four subagents, three hooks and a scope check
 
 | Piece | State |
 |---|---|
-| Hooks and scope check | Logic tested with 50 simulated cases (`hooks/test-hooks.sh`). Not yet run inside Claude Code |
+| Hooks, scope check and project setup | Logic tested with 107 simulated cases in temporary folders (`hooks/test-hooks.sh`). Not yet run inside Claude Code |
 | Plugin packaging | `claude plugin validate` passes and it loads as `jig@skills-dir`. Not yet run on a project |
 | Skills and subagents | Written to the documented formats. Never run |
 
@@ -40,7 +40,7 @@ A sensible mix: use `/jig:run` from the start, and drop to running a piece by ha
 | Command | What it does |
 |---|---|
 | `/jig:run` | Runs the next stage of the project in the current folder, then stops |
-| `/jig:run status` | Shows the stage, segment and recent history |
+| `/jig:run status` | Shows where the records live, the stage, segment and recent history |
 | `/jig:grill spec` | Grilling for the spec, run directly |
 | `/jig:grill plan` | Grilling for the plan, run directly |
 
@@ -48,7 +48,7 @@ A sensible mix: use `/jig:run` from the start, and drop to running a piece by ha
 
 ## 3. Tools to set up
 
-Everything below runs locally in Ubuntu on WSL2. One piece is off the machine: a private GitHub repo per project, used for backup and for reviewing pull requests. If you want nothing off the machine at all, skip `gh` and review each segment as a local branch diff instead. The gate works the same way, you just lose the pull request page.
+Everything below runs locally in Ubuntu on WSL2. Two pieces are off the machine: a private GitHub repo per project, and a private specs repo for Jig's records, used for backup and for reviewing pull requests. If you want nothing off the machine at all, skip `gh` and review each segment as a local branch diff instead. The gate works the same way, you just lose the pull request page.
 
 | Tool | What it is for | Needed from |
 |---|---|---|
@@ -88,14 +88,15 @@ Anything that reports "command not found" is not installed. Install each from it
 
 ## 4. Where things live
 
-Three places, each with one job.
+Each place has one job.
 
 | Place | Holds | Changes when |
 |---|---|---|
 | `jig` repo | The workflow itself, as a Claude Code plugin: these docs, standards, skills, subagent definitions, hooks, templates | You improve the workflow |
 | `~/.claude/skills/jig` | A symlink to the repo, so Claude Code loads it as the `jig@skills-dir` plugin in every project | Once, at setup |
-| `~/.jig/retros/` | Run notes and retros. Local only, never in a repo | You finish a project |
-| Each project repo | That project's brief, spec, plan, decision map, decision records, run log, code | You work on the project |
+| A specs repo, such as `~/dev/specs` | One folder per project, `jig/<slug>/`: brief, spec, plan, decision map, decision records, reviews, run log, state | You work on a project, always on the branch `jig/<slug>` |
+| Each code repo | The code, and nothing of Jig's | A segment changes it |
+| `~/.jig/` | Local only, never in a repo: `config.json`, `projects.json`, `work/`, `retros/`, `gitleaks.toml` | You start or finish a project |
 
 The `jig` repo is the source of truth and there is no installed copy. Edits in the repo take effect in the next Claude Code session, and every change stays in git.
 
@@ -110,25 +111,36 @@ jig/
   CHANGELOG.md
   workflow/        overview.md, guardrails.md
   standards/       one file per topic
-  templates/       brief.md, retro.md
+  templates/       brief.md, retro.md, project.json, state.json, config.json,
+                   gitleaks-personal.toml
   skills/          grill/, run/
   agents/          reviewer.md, builder.md, tester.md, writer.md
-  hooks/           hooks.json, scope-lock.sh, protect-main.sh, block-deployed.sh,
-                   scope-check.sh, scope-lib.sh, test-hooks.sh
+  hooks/           hooks.json, secret-gate.sh, scope-lock.sh, protect-main.sh,
+                   block-deployed.sh, scope-check.sh, scope-lib.sh, jig-lib.sh,
+                   where.sh, start-project.sh, test-hooks.sh
 ```
 
 The plugin namespaces everything: the skills are `/jig:run` and `/jig:grill`, and the subagents are `jig:reviewer`, `jig:builder`, `jig:tester` and `jig:writer`. Inside skill files, `<jig>` stands for the plugin folder. Agent files use `${CLAUDE_PLUGIN_ROOT}`, which Claude Code fills in.
 
 `hooks/hooks.json` registers the hooks when the plugin loads. Nothing goes into `~/.claude/settings.json`.
 
-**The hooks only act in a folder that has a `.workflow/` directory.** In every other project, including work repos, they do nothing.
+### Code repo, specs repo and `~/.jig`
 
-Each project also gets a `.workflow/` folder, created by `/jig:run`:
+Jig never adds a file to a code repo. That is what lets it run on repos you do not own, such as work repos, without anything of Jig's reaching a commit or pull request. Records of how something was built live in a specs repo instead, where their owners can review them separately.
 
 | File | Holds | In git |
 |---|---|---|
-| `.workflow/state.json` | Stage, segment, attempts, history | Yes |
-| `.workflow/scope.txt` | The current segment's allowed files | No |
+| `~/.jig/config.json` | The specs repos you use, by name and local path, such as `personal` and `work` | Never |
+| `~/.jig/projects.json` | The registry: each code repo's path, its specs repo, slug and worktree. Written by `/jig:run` | Never |
+| `~/.jig/work/<slug>/specs/` | A git worktree of the specs repo on `jig/<slug>`, so several projects can be active at once and your main checkout is never touched | Its contents are, on `jig/<slug>` |
+| `~/.jig/work/<slug>/scope.txt` | The current segment's allowed files | Never |
+| `~/.jig/work/<slug>/decision-current.md` | The options drawn for the question being asked | Never |
+| `jig/<slug>/project.json` | Per-project settings: `code_repo`, `mode`, `merge`, `check`, `conventions` | Yes, on `jig/<slug>` |
+| `jig/<slug>/state.json` | Stage, segment, attempts, specs PR, history | Yes, on `jig/<slug>` |
+
+All specs changes go on `jig/<slug>`, never on `main`. Approving a gate is your commit on that branch. The orchestrator commits bookkeeping, pushes the branch after each gate and keeps one pull request open per project, from the spec gate on. Only a human merges it.
+
+**The hooks act only in code repos listed in `~/.jig/projects.json`**, plus specs checkouts for branch protection. Everywhere else they do nothing, except the secret gate, which acts in every repo.
 
 ## 5. Step by step
 
@@ -167,23 +179,36 @@ To undo, run `rm ~/.claude/skills/jig`. That removes only the link, not the repo
 
 Start a new Claude Code session and confirm `/jig:run` and `/jig:grill` appear when you type `/jig`.
 
+### Step 2b. Create a specs repo and tell Jig about it
+
+Create a private repo for Jig's records, clone it, and give it a README on `main`. Then copy the config template and set the path:
+
+```zsh
+mkdir -p ~/.jig
+cp ~/dev/jig/templates/config.json ~/.jig/config.json
+```
+
+Edit `~/.jig/config.json` so each name points at a local clone. Remove any you do not use. Jig never creates or clones a specs repo for you.
+
 ### Step 3. Pick a small first project and write the brief
 
 Choose something you would use, that fits in two or three segments, runs locally, and has no hardware and no hosting. A project that is too big will hide whether the workflow or the project is the problem.
 
-Create the project repo with one commit on `main`, copy `templates/brief.md` to `docs/brief.md` and fill it in. One page. Gaps are fine.
+Create the project repo with one commit on `main`. In that folder, run `/jig:run`. The first run asks which specs repo to use, the slug, whether the repo is `new` or `existing`, and who merges. It then sets up the worktree, writes `brief.md` into the project's specs folder, and gives you its path. Fill it in. One page. Gaps are fine.
+
+Check the code repo afterwards: `git status` should print nothing.
 
 ### Step 4. Slice 1: grilling for the spec
 
-In the project folder, run `/jig:run`. The first run sets the project up. Start a fresh session and run it again to begin grilling. Open `docs/decision-map.md` and `docs/decision-current.md` in a Mermaid preview.
+Start a fresh session in the project folder and run `/jig:run` to begin grilling. It gives you the paths of `decision-map.md` (in the specs folder) and `decision-current.md` (in `~/.jig/work/<slug>/`) to open in a Mermaid preview.
 
-Answer until it writes `docs/spec.md`. Then judge it yourself: did it ask what mattered, were the recommendations long enough, did the map help, how long did it take? Write the answers down.
+Answer until it writes `spec.md`. Then judge it yourself: did it ask what mattered, were the recommendations long enough, did the map help, how long did it take? Write the answers down.
 
 ### Step 5. Slice 2: spec review and your first gate
 
 Fresh session, `/jig:run`. The Reviewer critiques the spec and you get the gate. If the critique finds nothing you had not already seen, sharpen `agents/reviewer.md`.
 
-On approval you are given a commit command to run. Your commit is the record of approval.
+On approval you are given a commit command to run on the specs branch. Your commit is the record of approval. The orchestrator then pushes `jig/<slug>` and opens the project's specs pull request.
 
 ### Step 6. Slice 3: grilling for the plan, then the plan gate
 
@@ -193,11 +218,13 @@ Two more runs: one for plan grilling, one for the review and gate. Check that th
 
 Segment zero is the scaffold: project template, `check.sh`, pre-commit hooks, `.env.example`, README skeleton. Watch this one closely. Before approving, confirm `check.sh` fails when it should by breaking a test on purpose and running it yourself.
 
+In an `existing` repo, segment zero is a baseline instead: the orchestrator runs the repo's own check on `main`, and nothing is built until it passes.
+
 ### Step 8. Slices 5 and 6: one real segment, with the hooks live
 
 Run segment one. This is the first time the Builder, Tester, scope lock and branch protection all operate together. Count the attempts.
 
-Then test the locks deliberately. In a session in the project folder, ask Claude to commit on `main`, and ask the `jig:builder` subagent to edit a file outside its scope. Both should be refused with a "jig" message. If either goes through, the hooks are not registered correctly.
+Then test the locks deliberately. In a session in the project folder, ask Claude to commit on `main`, to commit in the specs repo's main checkout with `git -C`, and to edit a code file itself, and ask the `jig:builder` subagent to edit a file outside its scope. All four should be refused with a "jig" message. If either goes through, the hooks are not registered correctly.
 
 ### Step 9. Finish the project, then write the retro
 
