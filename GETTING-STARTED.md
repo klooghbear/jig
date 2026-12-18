@@ -8,7 +8,7 @@ Everything is drafted: two skills, four subagents, three hooks and a scope check
 
 | Piece | State |
 |---|---|
-| Hooks, scope check and project setup | Logic tested with 107 simulated cases in temporary folders (`hooks/test-hooks.sh`). Not yet run inside Claude Code |
+| Hooks, scope check and project setup | Logic tested with 111 simulated cases in temporary folders (`hooks/test-hooks.sh`). Not yet run inside Claude Code |
 | Plugin packaging | `claude plugin validate` passes and it loads as `jig@skills-dir`. Not yet run on a project |
 | Skills and subagents | Written to the documented formats. Never run |
 
@@ -20,7 +20,7 @@ Everything is installed at once, and tested one piece at a time. When a piece st
 
 There are two ways to drive the first project:
 
-- **By hand.** Run `/jig:grill spec`, then ask for the `jig:reviewer` subagent by name, and so on. A broken piece is obvious because you ran it directly, and it costs the fewest tokens.
+- **By hand.** Run `/jig:grill spec`, then ask for the review panel subagents by name, and so on. A broken piece is obvious because you ran it directly, and it costs the fewest tokens.
 - **With the orchestrator.** Run `/jig:run` and let it pick the stage. Less typing, and it is the least proven piece.
 
 A sensible mix: use `/jig:run` from the start, and drop to running a piece by hand whenever something looks wrong.
@@ -28,7 +28,7 @@ A sensible mix: use `/jig:run` from the start, and drop to running a piece by ha
 | Slice | Piece | What it proves |
 |---|---|---|
 | 1 | `/jig:grill spec` | Grilling produces a spec you agree with |
-| 2 | `jig:reviewer` | An independent critique catches real gaps |
+| 2 | Review panel (`jig:business-reviewer`, `jig:security-reviewer` at the spec gate) | Independent critiques catch real gaps |
 | 3 | `/jig:grill plan` | The plan answers every standard and splits into segments |
 | 4 | Segment zero and `check.sh` | Checks give a trustworthy pass or fail |
 | 5 | `jig:builder` and `jig:tester` | One segment goes from plan to passing checks |
@@ -114,13 +114,14 @@ jig/
   templates/       brief.md, retro.md, project.json, state.json, config.json,
                    gitleaks-personal.toml
   skills/          grill/, run/
-  agents/          reviewer.md, builder.md, tester.md, writer.md
+  agents/          builder.md, tester.md, writer.md, code-reviewer.md,
+                   test-reviewer.md, business-reviewer.md, security-reviewer.md
   hooks/           hooks.json, secret-gate.sh, scope-lock.sh, protect-main.sh,
                    block-deployed.sh, scope-check.sh, scope-lib.sh, jig-lib.sh,
                    where.sh, start-project.sh, test-hooks.sh
 ```
 
-The plugin namespaces everything: the skills are `/jig:run` and `/jig:grill`, and the subagents are `jig:reviewer`, `jig:builder`, `jig:tester` and `jig:writer`. Inside skill files, `<jig>` stands for the plugin folder. Agent files use `${CLAUDE_PLUGIN_ROOT}`, which Claude Code fills in.
+The plugin namespaces everything: the skills are `/jig:run` and `/jig:grill`, and the subagents are `jig:builder`, `jig:tester`, `jig:writer`, `jig:code-reviewer`, `jig:test-reviewer`, `jig:business-reviewer`, `jig:security-reviewer`. Inside skill files, `<jig>` stands for the plugin folder. Agent files use `${CLAUDE_PLUGIN_ROOT}`, which Claude Code fills in.
 
 `hooks/hooks.json` registers the hooks when the plugin loads. Nothing goes into `~/.claude/settings.json`.
 
@@ -206,7 +207,7 @@ Answer until it writes `spec.md`. Then judge it yourself: did it ask what matter
 
 ### Step 5. Slice 2: spec review and your first gate
 
-Fresh session, `/jig:run`. The Reviewer critiques the spec and you get the gate. If the critique finds nothing you had not already seen, sharpen `agents/reviewer.md`.
+Fresh session, `/jig:run`. The business and security reviewers critique the spec in parallel and you get the gate. If a critique finds nothing you had not already seen, sharpen that reviewer's file in `agents/`.
 
 On approval you are given a commit command to run on the specs branch. Your commit is the record of approval. The orchestrator then pushes `jig/<slug>` and opens the project's specs pull request.
 
@@ -307,11 +308,11 @@ The last column is what the scope lock checks against.
 > 3. **Untestable.** "Reflection should feel quick" cannot be checked. Suggest "a reflection can be completed in under two minutes".
 > 4. **Standard not answered.** Backup is not mentioned.
 
-Four short, specific findings. A critique that only says "looks good" means the Reviewer's instructions need work.
+Four short, specific findings. A critique that only says "looks good" means that reviewer's instructions need work.
 
 ### What you see at a gate
 
-> **Spec gate.** The spec has 9 acceptance criteria, 4 non-goals and 3 assumptions. The Reviewer raised 4 findings, 3 fixed and 1 left for you: whether backup matters for a local tool. Approve, send back, or stop?
+> **Spec gate.** The spec has 9 acceptance criteria, 4 non-goals and 3 assumptions. The panel raised 4 findings, 3 fixed and 1 left for you: whether backup matters for a local tool. Approve, send back, or stop?
 
 ## 7. Keeping token use down
 

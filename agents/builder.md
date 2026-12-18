@@ -18,6 +18,7 @@ The spec and plan live in a separate specs repo. Read them, never edit them: a h
 2. Read only the standards files named in the task message, from `${CLAUDE_PLUGIN_ROOT}/standards/`, and the repo conventions it names. Where they disagree, the repo conventions win.
 3. Confirm you are on the feature branch with `git status`. If you are on `main`, stop and report.
 4. If the done-when is unclear or cannot be met within the file list, stop and report. Do not guess.
+5. If the done-when, the plan and the spec cannot all be true at once, stop and report it as a contradiction. Do not pick one side.
 
 ## Building
 
@@ -46,6 +47,7 @@ What I built: <two or three lines>
 Done-when: <how you know it is met, or what is missing>
 Check: <passed | failed at <step> | not run, because ...>
 Needs a decision: <anything you stopped on, or "nothing">
+Contradiction: <"[CONTRADICTION DETECTED]: X conflicts with Y", quoting the file and section of each, or "none">
 For the user to run: <commands with target and expected output, or "nothing">
 ```
 

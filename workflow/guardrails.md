@@ -37,7 +37,7 @@ Use the strongest level a rule can take. A branch rule on the remote, where the 
 | Orchestrator | Everything | State, run log and reviews in the project's specs folder; `~/.jig/work/<slug>/` | Checks, git on the specs branch and feature branches |
 | `jig:builder` | Everything | Code within the segment's scope, on its feature branch | Build, local run, the check |
 | `jig:tester` | Everything | Test files within the segment's scope | Tests |
-| `jig:reviewer` | Everything | Nothing. Its report is saved by the orchestrator | Nothing |
+| `jig:code-reviewer`, `jig:test-reviewer`, `jig:business-reviewer` (Sonnet 5.5), `jig:security-reviewer` (Opus 5.5) | Everything | Nothing. Their reports are saved by the orchestrator | Nothing |
 | `jig:writer` | Everything | In the code repo: `README.md`, `CHANGELOG.md`, `docs/` in a new project; only the files the plan lists in an existing one | Nothing |
 
 No subagent may edit anything in a specs repo. While a project is active, the main conversation (grilling and the orchestrator) may not edit the code repo or another project's records.
@@ -60,7 +60,7 @@ No agent may:
 | `protect-main.sh` | Commits and history changes on `main`, pushes to `main`, force pushes, `gh pr merge`, deleting `main`, in a registered code repo or any specs checkout, whether reached from the working folder, through `cd` or through `git -C` | Matches command text, so an unusual phrasing could slip through. A commit message that quotes a blocked command is refused by mistake |
 | `block-deployed.sh` | Cloud and remote commands (`aws`, `az`, `gcloud`, `kubectl`, `helm`, `ssh`, `scp`), Terraform commands that change infrastructure, `docker push`, the 1Password CLI | Matches command text. It is a seatbelt, not a sandbox |
 
-`secret-gate.sh` acts in every repo, because a leaked secret costs the same in any of them, and scans each repo a command reaches, including a specs worktree through `git -C`. The other three act only in code repos registered in `~/.jig/projects.json` (looked up by `hooks/jig-lib.sh`), and `protect-main.sh` also in specs checkouts. `hooks/test-hooks.sh` runs 107 cases against them, plus the registry and project setup, in temporary folders only.
+`secret-gate.sh` acts in every repo, because a leaked secret costs the same in any of them, and scans each repo a command reaches, including a specs worktree through `git -C`. The other three act only in code repos registered in `~/.jig/projects.json` (looked up by `hooks/jig-lib.sh`), and `protect-main.sh` also in specs checkouts. `hooks/test-hooks.sh` runs 111 cases against them, plus the registry and project setup, in temporary folders only.
 
 The secret gate uses the repo's own `.gitleaks.toml` when it has one. Otherwise it uses `~/.jig/gitleaks.toml` if that exists, else gitleaks' default rules. Copy `templates/gitleaks-personal.toml` there to add rules for your own details. That file stays on your machine, because it describes what you want kept out of repos.
 
@@ -68,11 +68,19 @@ Because agents cannot use the 1Password CLI, an agent cannot start an app that n
 
 ## Retry limit
 
-A segment gets three attempts at "Checks pass?". After the third failure the orchestrator stops and escalates, because repeated failure usually means the plan or spec is wrong.
+A segment gets three attempts at "Checks pass?". After the third failure the orchestrator stops and escalates, because repeated failure usually means the plan or spec is wrong. If a Medium or higher security finding is still open after the third attempt, the project rolls back to plan grilling instead.
+
+## Contradiction rollback
+
+When two decided things cannot both be true, the orchestrator halts, reports `[CONTRADICTION DETECTED]: X conflicts with Y` with the file and section of each, and rolls back to the grilling that preceded the failing step: spec work to spec grilling, plan and segment work to plan grilling. A rollback is not a failed attempt. The user may dismiss a false alarm, with a reason that is recorded.
+
+## Security veto
+
+An open Critical, High or Medium finding from `jig:security-reviewer` blocks every gate. At the spec and plan gates the user cannot approve past it. In a segment it is a failed attempt when the fix is in the code, and a rollback when the reviewer says the plan or spec is unsafe.
 
 ## No self-approval
 
-The Reviewer is always a separate agent from the Builder, with no memory of the build. The same applies to the spec and plan reviews.
+Every reviewer is a separate agent from the Builder, with no memory of the build, and each reviewer works without seeing the others' reports. The same applies to the spec and plan reviews. The orchestrator is the panel's first member, but it only routes, runs the checks, cross-checks for contradictions and applies the verdict rules; it never judges its own work.
 
 ## Dependencies
 

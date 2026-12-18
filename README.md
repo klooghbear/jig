@@ -14,7 +14,7 @@ Status: draft. Packaged as a Claude Code plugin. It runs on new projects and on 
 | `standards/` | One file per topic that every project must answer |
 | `.claude-plugin/` | Plugin manifest (`plugin.json`, holds the version) and a local marketplace |
 | `skills/` | `run` (orchestrator, `/jig:run`) and `grill` (grilling for spec and plan, `/jig:grill`) |
-| `agents/` | Subagents, loaded as `jig:reviewer`, `jig:builder`, `jig:tester`, `jig:writer` |
+| `agents/` | Subagents, loaded as `jig:builder`, `jig:tester`, `jig:writer` and the review panel: `jig:code-reviewer`, `jig:test-reviewer`, `jig:business-reviewer`, `jig:security-reviewer` |
 | `hooks/` | `hooks.json`, the secret gate, scope lock, branch protection and deployed-environment guard, the registry tools (`where.sh`, `start-project.sh`), and their tests |
 | `templates/` | Brief, retro, per-project settings and state, local config and gitleaks templates |
 | `CHANGELOG.md` | One line per version |

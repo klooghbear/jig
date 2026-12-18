@@ -80,8 +80,8 @@ case "$agent" in
       deny "jig:writer may only edit README.md, CHANGELOG.md and docs/. Tried: $rel"
     fi
     ;;
-  jig:reviewer)
-    deny "jig:reviewer is read-only."
+  jig:code-reviewer|jig:test-reviewer|jig:business-reviewer|jig:security-reviewer)
+    deny "$agent is read-only."
     ;;
   jig:*)
     deny "$agent has no edit rule in scope-lock.sh, so it may not edit. Add one."

@@ -36,6 +36,25 @@ When the user says "quick", for that question only:
 **Question N: <the decision>** Recommend <option> because <one reason>. Alternative: <option>. OK?
 ```
 
+## Probe batch
+
+Use this in the adversarial sweep. At most five probes per batch.
+
+```
+**Sweep: <area> (batch N)**
+
+1. <specific probe>? *Suggest:* <the answer you would give, if you have one>
+2. ...
+
+Answer by number. "Agree" accepts every suggestion.
+```
+
+Rules:
+
+- Every probe is specific to this project. Name the actual page, record, endpoint or system.
+- Give a suggested answer where you have a reasoned one, so the user can agree instead of composing.
+- A probe whose answer needs trade-offs weighed is not a probe. Make it a decision node and ask it in the full layout.
+
 ## Decision map
 
 `<records>/decision-map.md` holds one Mermaid flowchart. Rewrite the whole file after each answer.
@@ -64,6 +83,8 @@ Settled: 2. Current: 1. Open: 2. Parked: 1.
 Rules:
 
 - A done node's label is `<topic>: <choice>`.
+- Sweep areas are nodes labelled `Sweep: <area>`, done as `Sweep: <area>: <result>`.
+- An open contradiction is a node labelled `Conflict: <X> vs <Y>`, marked current until resolved.
 - Exactly one node is current.
 - An arrow means "depends on".
 - Keep labels under about 30 characters.

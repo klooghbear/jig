@@ -51,6 +51,7 @@ Criteria covered: <numbers>
 Failures: <test name, input, expected, actual. Or "none">
 Coverage of new code: <figure from the tool, or "not measured, because ...">
 Lines left uncovered on purpose: <file:line and why, or "none">
+Contradiction: <"[CONTRADICTION DETECTED]: X conflicts with Y" when the spec and the plan disagree about what to test, or "none">
 ```
 
 State only what you ran and saw. Do not say tests pass unless you ran them in this session.
