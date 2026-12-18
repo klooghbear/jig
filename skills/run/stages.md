@@ -32,9 +32,69 @@ When a stage starts, uncommitted files under `jig/<slug>/` in the worktree are f
 
 | Stage | May be uncommitted |
 |---|---|
-| `clarify`, `spec-gate` | `brief.md`, `spec.md`, `decision-map.md` |
+| `clarify`, `spec-gate` | `brief.md`, `spec.md`, `decision-map.md`. After a rollback from planning, also `plan.md` and `adr/` |
 | `plan`, `plan-gate` | `plan.md`, `decision-map.md`, `adr/` |
 | everything else | nothing |
+
+## Contradiction rollback
+
+A contradiction is two statements that cannot both be true, where at least one was already decided: an answer against an earlier answer, the spec against the brief, the plan against the approved spec, code or tests against the plan or spec. Grilling, any reviewer (finding type `Contradiction`), the builder, the tester or you can raise one.
+
+When one is raised:
+
+1. Halt the stage. Do no further work in it.
+2. Confirm it from the records. Quote both sides with their file and section. If one side is not actually there, it is not a contradiction: handle it as an ordinary finding.
+3. Tell the user, in this form, with where it goes next:
+
+   ```
+   [CONTRADICTION DETECTED]: <X, file and section> conflicts with <Y, file and section>.
+   Rolling back to <spec | plan> grilling.
+   ```
+
+4. Roll back to the grilling that preceded the failing step:
+
+   | Found during | Roll back to |
+   |---|---|
+   | `clarify`, `spec-gate` | `clarify` |
+   | `plan`, `plan-gate` | `plan`, or `clarify` when the conflict is with the approved spec |
+   | `segment`, `segment-gate`, `segment-escalated` | `plan`. Plan grilling rolls on to `clarify` if it turns out the spec itself is wrong |
+
+   Set `stage` to the target. Set `pending_changes` to `Contradiction: <X> conflicts with <Y> (found in <stage>)`. If the target is `clarify`, set the spec's status line back to `draft`, and the plan's too if one exists. If the target is `plan`, set the plan's status line back to `draft`. These edits stay uncommitted until their gate.
+5. From a segment: leave the feature branch as it is and tell the user its name. Set `attempts` to `0` and clear `branch`. A rollback is not a failed attempt. Segments already approved stay approved; plan grilling decides whether the change reaches them, and if it does, the new plan adds a segment to rework them.
+6. Append a history entry with outcome `rollback: <one line>`, log, commit the bookkeeping, and stop. The next `/jig:run` starts the grilling.
+
+If the user says it is not a real contradiction, that is their call: record their reason in the history entry and resume the stage where it halted.
+
+## Review panel
+
+Five members review at every gate. You are the first. The other four are read-only subagents, each with its own model and focus:
+
+| # | Member | Model | Focus | Spec gate | Plan gate | Segment |
+|---|---|---|---|---|---|---|
+| 1 | You, the orchestrator | your session's | Routes context, runs the checks, cross-checks for contradictions, enforces the verdict | yes | yes | yes |
+| 2 | `jig:code-reviewer` | Sonnet 5.5 | Code quality, modularity, error handling, adherence to the plan | | yes | yes |
+| 3 | `jig:test-reviewer` | Sonnet 5.5 | Coverage, edge cases, one-to-one tests for acceptance criteria | | yes | yes |
+| 4 | `jig:business-reviewer` | Sonnet 5.5 | Fit to the brief and spec, user flows, scope boundaries | yes | yes | yes |
+| 5 | `jig:security-reviewer` | Opus 5.5 | Adversarial vulnerability analysis. Has a veto | yes | yes | yes |
+
+**Running it**
+
+1. Launch every reviewer for this gate in a single message, so they run in parallel. Each gets the handover for this gate, given in the stage below, with its review kind. On a retry or a return to the gate, add: `Previous panel report: <records>/reviews/<gate>.md. Check that each of your earlier findings is fixed.`
+2. Save each report as it came back to `<records>/reviews/<gate>-<member>.md`, for example `spec-security.md` or `segment-2-code.md`. Overwrite the previous attempt's: git keeps the history.
+3. Your own review, as member 1. Read every report, then check:
+   - each finding of type `Contradiction`, confirmed from the records as in "Contradiction rollback";
+   - findings that contradict each other, or ask for something the spec or plan rules out;
+   - anything that would need an approved record changed.
+4. Write `<records>/reviews/<gate>.md`: one row per member (verdict, number of Must fix findings, and for security the highest open severity), then your cross-check, then the panel verdict.
+
+**Panel verdict.** The first that applies:
+
+| Verdict | When | What happens |
+|---|---|---|
+| Contradiction | You confirmed a contradiction | "Contradiction rollback" |
+| Security veto | `jig:security-reviewer` has any Critical, High or Medium finding open | Spec or plan gate: the user cannot approve; offer changes or stop. Segment: see "On failure" |
+| Needs changes | Any member has a Must fix finding | Spec or plan gate: the user decides, with every Must fix shown. Segment: a failed attempt |
+| Ready for the gate | None of the above | The gate runs |
 
 ## Starting a project
 
@@ -59,35 +119,38 @@ When a stage starts, uncommitted files under `jig/<slug>/` in the worktree are f
 ## clarify
 
 1. If `<records>/brief.md` is unchanged from `<jig>/templates/brief.md`, tell the user to fill it in and stop.
-2. Read `<jig>/skills/grill/SKILL.md` and follow it in **spec mode**. If `pending_changes` is set, this is a return from the gate: grill only on what must change.
-3. When `<records>/spec.md` is written, set `stage` to `spec-gate`, clear `pending_changes`, log, commit the bookkeeping, and stop.
+2. Read `<jig>/skills/grill/SKILL.md` and follow it in **spec mode**. If `pending_changes` is set, this is a return from the gate or a rollback: grill only on what must change.
+3. Before moving on, check `<records>/spec.md` yourself: "Open questions" says "None", and no node on the decision map is open or current. If either fails, the grilling is not finished: say what is left and stay in `clarify`.
+4. Set `stage` to `spec-gate`, clear `pending_changes`, log, commit the bookkeeping, and stop.
 
 ## spec-gate
 
-1. Hand to `jig:reviewer`:
+1. Run the review panel (see "Review panel") with `jig:business-reviewer` and `jig:security-reviewer`. Handover:
 
-   > Spec review. Inputs: `<records>/brief.md`, `<records>/spec.md`. Repo conventions: <the `conventions` paths under `<code>`, or "none">. Follow the spec review section of your instructions and report in your standard format.
+   > Spec review. Inputs: `<records>/brief.md`, `<records>/spec.md`. Repo conventions: <the `conventions` paths under `<code>`, or "none">. Code repo, for context: `<code>`. Follow the spec review section of your instructions and report in your standard format.
 
-2. Save the report to `<records>/reviews/spec.md`.
-3. Run the gate. Lead with the reviewer's verdict and its "Must fix" findings.
-4. On **approve:** set the spec's status line to `approved` and set `stage` to `plan`. Give the user the approval commit and wait for them to confirm. Then push and open the specs PR.
-   On **changes:** set `pending_changes` to what must change, set `stage` to `clarify`.
+2. Act on the panel verdict. On Contradiction, roll back and stop here.
+3. Run the gate. Lead with the panel table, the security reviewer's open findings, and every Must fix. On Security veto, do not offer approve.
+4. On **approve:** set the spec's status line to `approved` and set `stage` to `plan`. If `<records>/plan.md` already exists, this was a rollback: set `pending_changes` to what changed in the spec, so plan grilling re-checks the whole plan against it. Give the user the approval commit and wait for them to confirm. Then push and open the specs PR.
+   On **changes:** set `pending_changes` to what must change, including every open security finding, and set `stage` to `clarify`.
 
 ## plan
 
-1. Read `<jig>/skills/grill/SKILL.md` and follow it in **plan mode**. If `pending_changes` is set, grill only on what must change.
-2. When `<records>/plan.md` is written, set `segments_total` from its segments table, set `stage` to `plan-gate`, clear `pending_changes`, log, commit the bookkeeping, and stop.
+1. Read `<jig>/skills/grill/SKILL.md` and follow it in **plan mode**. If `pending_changes` is set, this is a return from the gate or a rollback: grill only on what must change.
+2. If grilling stopped with an entry under "Open contradictions" in `<records>/plan.md`, follow "Contradiction rollback" to `clarify` and stop.
+3. Before moving on, check `<records>/plan.md` yourself: "Open contradictions" and "Open questions" both say "None", every acceptance criterion in the spec has a row in "Traceability", and no node on the decision map is open or current. If any fails, say what is left and stay in `plan`.
+4. Set `segments_total` from its segments table, set `stage` to `plan-gate`, clear `pending_changes`, log, commit the bookkeeping, and stop.
 
 ## plan-gate
 
-1. Hand to `jig:reviewer`:
+1. Run the review panel with all four reviewers. Handover:
 
-   > Plan review. Inputs: `<records>/spec.md`, `<records>/plan.md`, `<records>/adr/`. Mode: <mode>. Repo conventions: <paths or "none">. Follow the plan review section of your instructions and report in your standard format.
+   > Plan review. Inputs: `<records>/spec.md`, `<records>/plan.md`, `<records>/adr/`. Mode: <mode>. Code repo, for context: `<code>`. Repo conventions: <paths or "none">. Follow the plan review section of your instructions and report in your standard format.
 
-2. Save the report to `<records>/reviews/plan.md`.
-3. Run the gate. Call out every paid resource and every allowed dependency by name, since approving the plan approves those.
+2. Act on the panel verdict. On Contradiction, roll back and stop here.
+3. Run the gate. Lead with the panel table and every Must fix. Call out every paid resource and every allowed dependency by name, since approving the plan approves those. On Security veto, do not offer approve.
 4. On **approve:** set the plan's status line to `approved`, set `segment` to `0`, `attempts` to `0` and `stage` to `segment`. Give the user the approval commit and wait for them to confirm. Then push the specs branch.
-   On **changes:** set `pending_changes`, set `stage` to `plan`.
+   On **changes:** set `pending_changes`, including every open security finding, and set `stage` to `plan`.
 
 ## segment
 
@@ -115,7 +178,7 @@ Runs the current segment once: build, test, check, review. Then moves to the gat
 > Standards to read: <only the files that apply>. Repo conventions: <paths or "none">.
 > <On a retry:> Last attempt failed: <the check output or review findings, briefly>. Fix that. Do not start over.
 
-If the builder reports Blocked, stop and bring its question to the user. This is not a failed attempt: subtract one from `attempts`.
+If the builder reports Blocked, stop and bring its question to the user. This is not a failed attempt: subtract one from `attempts`. If its reason is a contradiction (the done-when, the plan and the spec cannot all be met), follow "Contradiction rollback" instead.
 
 **Test.** Hand to `jig:tester`:
 
@@ -125,7 +188,7 @@ If the builder reports Blocked, stop and bring its question to the user. This is
 > Acceptance criteria covered: <numbers>.
 > Files in scope: <list>.
 
-If the tester reports a failing test that shows a bug, that is a failed attempt. Go to "On failure".
+If the tester reports a failing test that shows a bug, that is a failed attempt. Go to "On failure". If it reports that the spec and the plan disagree about what to test, follow "Contradiction rollback".
 
 **Check.** Run both yourself, from `<code>`:
 
@@ -134,27 +197,34 @@ If the tester reports a failing test that shows a bug, that is a failed attempt.
 
 If either fails, go to "On failure".
 
-**Review.** Hand to `jig:reviewer`:
+**Review.** Run the review panel (see "Review panel") with all four reviewers. Handover:
 
 > Segment review. Segment <N>: <name>. Branch: <branch>. Code repo: `<code>`.
 > Spec: `<records>/spec.md`. Plan: `<records>/plan.md`.
 > Done when: <done-when>.
+> Acceptance criteria covered: <numbers>.
 > Files in scope: <list>.
 > Check: passed. Scope check: passed.
 > Follow the segment review section of your instructions and report in your standard format.
 
-Save the report to `<records>/reviews/segment-<N>.md`. If the verdict is "Needs changes" with any "Must fix" finding, go to "On failure". Otherwise set `stage` to `segment-gate`, log, commit the bookkeeping, and stop.
+The `<gate>` for this segment's report files is `segment-<N>`. Act on the panel verdict:
+
+- **Contradiction:** "Contradiction rollback" to `plan`.
+- **Security veto:** if any open security finding says `Fix level: spec`, roll back to `clarify` as for a contradiction, with the finding as `pending_changes`. If any says `Fix level: plan` (the design itself is unsafe, not just this code), roll back to `plan` the same way. Otherwise (`Fix level: code`) go to "On failure".
+- **Needs changes:** go to "On failure".
+- **Ready for the gate:** set `stage` to `segment-gate`, log, commit the bookkeeping, and stop.
 
 **On failure**
 
 - If `attempts` is less than `3`: log what failed, keep `stage` as `segment`, commit the bookkeeping, and stop. Tell the user attempt <n> of 3 failed and why, and that the next `/jig:run` retries with that as input.
-- If `attempts` is `3`: set `stage` to `segment-escalated`, log, commit the bookkeeping, and stop. Give the user the three failures side by side and ask how to proceed.
+- If `attempts` is `3` and a security finding of Medium or above is still open: the plan cannot produce safe code as written. Roll back to `plan` as for a contradiction, with the open security findings as `pending_changes`.
+- If `attempts` is `3` otherwise: set `stage` to `segment-escalated`, log, commit the bookkeeping, and stop. Give the user the three failures side by side and ask how to proceed.
 
 ## segment-gate
 
 1. With `merge: self`: if the code repo has a remote, push the feature branch and open a pull request. If it has none, or a hook blocks the push, give the user the branch name and the command to see the diff against `main`.
    With `merge: others`: do not push yet. The gate decides whether it goes out for review.
-2. Run the gate. Show: the done-when, what was built, tests added, check and scope results, and the reviewer's findings.
+2. Run the gate. Show: the done-when, what was built, tests added, check and scope results, the panel table, and every Should fix the reviewers left open.
 3. On **approve:**
    - `merge: self`: the user merges. You do not. Give them the command if they are merging locally. Wait for them to confirm it is merged, then switch `<code>` to `main` and update it.
    - `merge: others`: push the feature branch and open its pull request for independent review. Do not wait for the merge. Switch `<code>` back to `main` and update it.
@@ -165,8 +235,8 @@ Save the report to `<records>/reviews/segment-<N>.md`. If the verdict is "Needs 
 
 Do nothing until the user decides. Offer three routes and record the choice:
 
-- **Change the plan:** set `stage` to `plan` with `pending_changes`.
-- **Change the spec:** set `stage` to `clarify` with `pending_changes`.
+- **Change the plan:** set `stage` to `plan` with `pending_changes`, and set the plan's status line back to `draft`.
+- **Change the spec:** set `stage` to `clarify` with `pending_changes`, and set the spec's and plan's status lines back to `draft`.
 - **Park:** set `status` to `parked`.
 
 ## wrap-up

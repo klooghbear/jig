@@ -26,6 +26,30 @@ Every row answered. "Not needed, because..." is a valid answer.
 | Checks | | |
 | Docs | | |
 
+## Threat model
+
+One Mermaid diagram of the trust boundaries: what is outside, what crosses in, and where.
+
+| Entry point | Who can reach it | Authentication | Authorisation per object | Input validation | Test |
+|---|---|---|---|---|---|
+
+| Abuse case (from spec) | Mitigation | Segment | Test |
+|---|---|---|---|
+
+## Failure handling
+
+What the plan sweep settled: partial failure, retries, races, migrations and limits.
+
+| Case | Handling | Segment |
+|---|---|---|
+
+## Traceability
+
+Every acceptance criterion in the spec, including negative ones.
+
+| Criterion | Segment | Test (name or description) |
+|---|---|---|
+
 ## Secrets and config
 
 | Name | What it is | Local source | Deployed source |
@@ -67,5 +91,13 @@ Add "Depends on: segment <N>" to a segment's done-when when it cannot start befo
 ## End-to-end journeys
 
 The few user journeys that get an end-to-end test.
+
+## Open contradictions
+
+Conflicts with the approved spec found while planning. Must say "None" before the plan goes to its gate. Anything here rolls the project back to spec grilling.
+
+## Open questions
+
+Must say "None" before the plan goes to its gate.
 
 ## Risks and unknowns
