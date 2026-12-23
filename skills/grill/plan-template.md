@@ -75,14 +75,14 @@ What the check runs, in order, and where it lives. `new`: `./check.sh` in the co
 
 ## Segments
 
-| # | Segment | Done when | Files it may touch | Criteria covered |
-|---|---|---|---|---|
-| 0 | Scaffold (`new`) or Baseline (`existing`) | `new`: `./check.sh` passes on an empty project. `existing`: the check passes on current `main` | `new`: `*`. `existing`: none | |
-| 1 | | | | |
+| # | Segment | Done when | Code it may touch | Tests it may touch | Criteria covered |
+|---|---|---|---|---|---|
+| 0 | Scaffold (`new`) or Baseline (`existing`) | `new`: `./check.sh` passes on an empty project. `existing`: the check passes on current `main` | `new`: `*`, except the test folders. `existing`: none | `new`: the test folders, such as `tests/`. `existing`: none | |
+| 1 | | | | | |
 
 Add "Depends on: segment <N>" to a segment's done-when when it cannot start before that segment is merged. With `merge: others` the next segment otherwise starts from `main` without waiting.
 
-"Files it may touch" are paths in the code repo. They are written to Jig's local `scope.txt` when the segment starts: one glob per line, a trailing `/` meaning everything under that folder. "Criteria covered" refers to acceptance criteria numbers in the spec. Every criterion must be covered by some segment.
+"Code it may touch" and "Tests it may touch" are paths in the code repo. They are written to Jig's local `scope.txt` when the segment starts: one glob per line, a trailing `/` meaning everything under that folder, with each test glob marked `test:`. The builder may edit only the code paths and the tester only the test paths, so list every test file the segment needs under tests, including fixtures and colocated tests such as `*.test.ts`. "Criteria covered" refers to acceptance criteria numbers in the spec. Every criterion must be covered by some segment.
 
 ## Docs the writer may touch
 

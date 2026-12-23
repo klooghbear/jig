@@ -111,6 +111,7 @@ The check command is, in order of preference:
 
 - The check decides whether checks pass. Run it yourself. Never ask a subagent whether checks pass and never judge it by reading code.
 - `<jig>/hooks/scope-check.sh main`, run from `<code>`, decides whether a segment stayed in scope. Run it yourself.
+- `<jig>/hooks/scope-check.sh --role builder <start>` and `--role tester <start>` decide whether each worker kept to its own files since its handover. Run them yourself after each builder and tester handover.
 - Report only results you saw in this session.
 
 ## Retry limit
