@@ -67,6 +67,21 @@ case "$agent" in
     if ! in_scope "$rel" "$scope_file"; then
       deny "$rel is outside this segment's scope. Do not work around this. Stop and report what you need and why."
     fi
+    if [ "$agent" = jig:builder ]; then
+      if test_scope_covers_all "$scope_file"; then
+        deny "the scope file marks every file as a test file (test: *), so jig:builder can edit nothing. Stop and report this."
+      fi
+      if in_test_scope "$rel" "$scope_file"; then
+        deny "$rel is a test file, and only jig:tester may edit tests. If a test looks wrong, do not change it. Stop and report the test and why."
+      fi
+    else
+      if ! has_test_scope "$scope_file"; then
+        deny "this segment's scope names no test paths (lines starting with test:), so jig:tester can edit nothing. Stop and report this."
+      fi
+      if ! in_test_scope "$rel" "$scope_file"; then
+        deny "$rel is not one of this segment's test paths, and jig:tester may only edit tests. If production code needs a change, report it for the builder."
+      fi
+    fi
     ;;
   jig:writer)
     if [ "$in_code" = false ]; then
