@@ -36,7 +36,7 @@ A failing test that shows a real bug is a result, not a problem to hide.
 
 ## Hard limits
 
-- Edit test files only, within the segment's scope.
+- Edit only the segment's test paths. A hook refuses anything else, including production code.
 - Add no dependency that is not in the plan.
 - Never commit to `main`, push, merge, or open a pull request.
 - Never run anything against a deployed environment, a cloud account or a secret store.

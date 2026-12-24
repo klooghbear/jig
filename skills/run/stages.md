@@ -165,30 +165,34 @@ Runs the current segment once: build, test, check, review. Then moves to the gat
 
 1. Read the segment's row in `<records>/plan.md`.
 2. If `attempts` is `0`: run `git -C <code> status --porcelain`. If it prints anything, stop and tell the user. Create the branch `feature/<short-description>` from `main` and record it in `branch`. With `merge: others`, branch from `main` even if earlier segments are unmerged. If the plan says this segment depends on an unmerged one, stop instead and tell the user it has to wait for that merge. On a retry, stay on the same branch.
-3. Write `<work>/scope.txt` from the segment's "Files it may touch": one glob per line, relative to `<code>`, a trailing `/` meaning everything under that folder.
+3. Write `<work>/scope.txt` from the segment's "Code it may touch" and "Tests it may touch": one glob per line, relative to `<code>`, a trailing `/` meaning everything under that folder. Start each test glob with `test: `, for example `test: tests/goals/`. The scope lock lets the builder edit only the code globs and the tester only the test globs. Never write `test: *`.
 4. Add one to `attempts`.
 
-**Build.** Hand to `jig:builder`:
+**Build.** Record the builder's start with `git -C <code> rev-parse HEAD`. Then hand to `jig:builder`:
 
 > Segment <N>: <name>. Branch: <branch>. Code repo: `<code>`.
 > Spec: `<records>/spec.md`. Plan: `<records>/plan.md`.
 > Done when: <done-when>.
-> Files you may touch: <list>.
+> Files you may touch: <code globs>. Test files are read-only to you: <test globs>.
 > Check command: <the check>.
 > Standards to read: <only the files that apply>. Repo conventions: <paths or "none">.
 > <On a retry:> Last attempt failed: <the check output or review findings, briefly>. Fix that. Do not start over.
 
-If the builder reports Blocked, stop and bring its question to the user. This is not a failed attempt: subtract one from `attempts`. If its reason is a contradiction (the done-when, the plan and the spec cannot all be met), follow "Contradiction rollback" instead.
+If the builder reports Blocked, stop and bring its question to the user. That includes a test it believes is wrong: the builder may not edit tests, so the user decides whether the tester rewrites it. This is not a failed attempt: subtract one from `attempts`. If its reason is a contradiction (the done-when, the plan and the spec cannot all be met), follow "Contradiction rollback" instead.
 
-**Test.** Hand to `jig:tester`:
+When the builder reports Done, run `<jig>/hooks/scope-check.sh --role builder <start>` from `<code>`. If it fails, go to "On failure".
+
+**Test.** Record the tester's start with `git -C <code> rev-parse HEAD`. Then hand to `jig:tester`:
 
 > Segment <N>: <name>. Branch: <branch>. Code repo: `<code>`.
 > Spec: `<records>/spec.md`.
 > Done when: <done-when>.
 > Acceptance criteria covered: <numbers>.
-> Files in scope: <list>.
+> Test files you may touch: <test globs>. Code is read-only to you: <code globs>.
 
 If the tester reports a failing test that shows a bug, that is a failed attempt. Go to "On failure". If it reports that the spec and the plan disagree about what to test, follow "Contradiction rollback".
+
+When the tester reports, run `<jig>/hooks/scope-check.sh --role tester <start>` from `<code>`. If it fails, go to "On failure".
 
 **Check.** Run both yourself, from `<code>`:
 

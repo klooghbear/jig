@@ -8,7 +8,7 @@ Everything is drafted: two skills, four subagents, three hooks and a scope check
 
 | Piece | State |
 |---|---|
-| Hooks, scope check and project setup | Logic tested with 111 simulated cases in temporary folders (`hooks/test-hooks.sh`). Not yet run inside Claude Code |
+| Hooks, scope check and project setup | Logic tested with 126 simulated cases in temporary folders (`hooks/test-hooks.sh`). Not yet run inside Claude Code |
 | Plugin packaging | `claude plugin validate` passes and it loads as `jig@skills-dir`. Not yet run on a project |
 | Skills and subagents | Written to the documented formats. Never run |
 
@@ -225,7 +225,7 @@ In an `existing` repo, segment zero is a baseline instead: the orchestrator runs
 
 Run segment one. This is the first time the Builder, Tester, scope lock and branch protection all operate together. Count the attempts.
 
-Then test the locks deliberately. In a session in the project folder, ask Claude to commit on `main`, to commit in the specs repo's main checkout with `git -C`, and to edit a code file itself, and ask the `jig:builder` subagent to edit a file outside its scope. All four should be refused with a "jig" message. If either goes through, the hooks are not registered correctly.
+Then test the locks deliberately. In a session in the project folder, ask Claude to commit on `main`, to commit in the specs repo's main checkout with `git -C`, and to edit a code file itself, ask the `jig:builder` subagent to edit a file outside its scope, and ask it to edit one of the segment's test files. All five should be refused with a "jig" message. If any goes through, the hooks are not registered correctly.
 
 ### Step 9. Finish the project, then write the retro
 
@@ -292,14 +292,14 @@ Green is settled, amber is the question being asked, grey is still open.
 
 ### A plan's segment list
 
-| # | Segment | Done when | Files it may touch |
-|---|---|---|---|
-| 0 | Scaffold | `check.sh` passes on an empty project | Whole repo |
-| 1 | Goals for a week | A week with up to three goals can be saved and read back | `src/goals/`, `tests/goals/` |
-| 2 | Friday reflection | Each goal can be marked and given a blocker note | `src/reflection/`, `tests/reflection/` |
-| 3 | Past weeks | Earlier weeks are listed newest first and can be opened | `src/history/`, `tests/history/` |
+| # | Segment | Done when | Code it may touch | Tests it may touch |
+|---|---|---|---|---|
+| 0 | Scaffold | `check.sh` passes on an empty project | Whole repo except `tests/` | `tests/` |
+| 1 | Goals for a week | A week with up to three goals can be saved and read back | `src/goals/` | `tests/goals/` |
+| 2 | Friday reflection | Each goal can be marked and given a blocker note | `src/reflection/` | `tests/reflection/` |
+| 3 | Past weeks | Earlier weeks are listed newest first and can be opened | `src/history/` | `tests/history/` |
 
-The last column is what the scope lock checks against.
+The last two columns are what the scope lock checks against: the builder may only touch the first, and the tester only the second.
 
 ### A reviewer's critique of a spec
 

@@ -25,14 +25,15 @@ The spec and plan live in a separate specs repo. Read them, never edit them: a h
 - Write the smallest code that meets the done-when.
 - Make small, logical commits as you go, each with a one-line message.
 - Match the conventions already in the repo and in `repo-and-conventions.md`.
-- Do not write tests. The tester does that. Do make the code testable.
+- Do not write or change tests. The tester does that, and a hook refuses your edits to test files. Do make the code testable.
+- If a test looks wrong, do not work around it. Stop and report the test and why under "Needs a decision".
 - Run the build and the check command yourself before reporting, and fix what you broke.
 
 ## Hard limits
 
 A hook enforces most of these. If it blocks you, that is the answer. Do not look for another route.
 
-- Touch only the files in your scope. If you need another file, stop and report which and why.
+- Touch only the code files in your scope. Test files are read-only to you. If you need another file, stop and report which and why.
 - Add no dependency that is not in the plan's allowed dependencies table. If you need one, stop and report.
 - Never commit to `main`, push, merge, or open a pull request.
 - Never run anything against a deployed environment, a cloud account or a secret store. If the segment needs it, write the command in your report for the user to run.

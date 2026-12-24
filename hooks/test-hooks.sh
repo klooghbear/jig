@@ -67,7 +67,7 @@ expect "start: duplicate slug refused"       1 "$("$here/start-project.sh" perso
 expect "start: unknown specs repo refused"   1 "$("$here/start-project.sh" nosuch thing --code "$plain" >/dev/null 2>&1; echo $?)"
 expect "start: bad slug refused"             1 "$("$here/start-project.sh" personal Bad/Slug --code "$plain" >/dev/null 2>&1; echo $?)"
 expect "start: not a git repo refused"       1 "$("$here/start-project.sh" personal plainone --code "$plain" >/dev/null 2>&1; echo $?)"
-printf 'src/goals/\ntests/goals/*\n# a comment\ncheck.sh\n' > "$scope"
+printf 'src/goals/\ntest: tests/goals/*\ntest: src/goals/*.test.ts\n# a comment\ncheck.sh\n' > "$scope"
 
 expect "where: registered repo found"        0 "$("$here/where.sh" "$project" >/dev/null 2>&1; echo $?)"
 expect "where: subfolder found"              0 "$("$here/where.sh" "$project/src/goals" >/dev/null 2>&1; echo $?)"
@@ -137,6 +137,18 @@ expect "scope: builder edits scope file"     2 "$(edit_hook "$project" jig:build
 expect "scope: builder edits records"        2 "$(edit_hook "$project" jig:builder "$records/plan.md")"
 expect "scope: tester edits records"         2 "$(edit_hook "$project" jig:tester "$records/state.json")"
 expect "scope: tester in scope"              0 "$(edit_hook "$project" jig:tester "$project/tests/goals/GoalTests.cs")"
+expect "scope: builder edits test blocked"   2 "$(edit_hook "$project" jig:builder "$project/tests/goals/GoalTests.cs")"
+expect "scope: tester edits code blocked"    2 "$(edit_hook "$project" jig:tester "$project/src/goals/Goal.cs")"
+expect "scope: tester test out of scope"     2 "$(edit_hook "$project" jig:tester "$project/tests/history/HistoryTests.cs")"
+expect "scope: builder colocated test blocked" 2 "$(edit_hook "$project" jig:builder "$project/src/goals/goal.test.ts")"
+expect "scope: tester colocated test allowed" 0 "$(edit_hook "$project" jig:tester "$project/src/goals/goal.test.ts")"
+expect "scope: builder colocated code allowed" 0 "$(edit_hook "$project" jig:builder "$project/src/goals/goal.ts")"
+cp "$scope" "$work/scope.keep"
+printf 'src/goals/\ntests/goals/*\n' > "$scope"
+expect "scope: tester with no test paths"    2 "$(edit_hook "$project" jig:tester "$project/tests/goals/GoalTests.cs")"
+printf '*\ntest: *\n' > "$scope"
+expect "scope: builder when all are tests"   2 "$(edit_hook "$project" jig:builder "$project/src/goals/Goal.cs")"
+mv "$work/scope.keep" "$scope"
 expect "scope: writer docs allowed"          0 "$(edit_hook "$project" jig:writer "$project/docs/usage.md")"
 expect "scope: writer readme allowed"        0 "$(edit_hook "$project" jig:writer "$project/README.md")"
 expect "scope: writer code blocked"          2 "$(edit_hook "$project" jig:writer "$project/src/goals/Goal.cs")"
@@ -170,14 +182,32 @@ expect "deploy: registry lookup active"      2 "$(bash_hook block-deployed.sh "$
 
 rm "$scope"
 expect "scope: builder with no scope file"   2 "$(edit_hook "$project" jig:builder "$project/src/goals/Goal.cs")"
-printf 'src/goals/\ntests/goals/*\n' > "$scope"
+printf 'src/goals/\ntest: tests/goals/*\n' > "$scope"
 
 cd "$project" || exit 1
 mkdir -p tests/goals
 echo "x" > src/goals/Goal.cs
+"$here/scope-check.sh" --role builder main >/dev/null 2>&1
+expect "check: builder code change passes"   0 $?
 echo "x" > tests/goals/GoalTests.cs
 "$here/scope-check.sh" main >/dev/null 2>&1
 expect "check: in-scope changes pass"        0 $?
+"$here/scope-check.sh" --role builder main >/dev/null 2>&1
+expect "check: builder test change fails"    1 $?
+"$here/scope-check.sh" --role tester main >/dev/null 2>&1
+expect "check: tester with code change fails" 1 $?
+g checkout -q -b feature/role-check
+g add src/goals/Goal.cs
+g commit -q -m "build"
+start=$(git rev-parse HEAD)
+"$here/scope-check.sh" --role tester "$start" >/dev/null 2>&1
+expect "check: tester since start passes"    0 $?
+"$here/scope-check.sh" --role builder "$start" >/dev/null 2>&1
+expect "check: builder since start fails"    1 $?
+"$here/scope-check.sh" --role reviewer main >/dev/null 2>&1
+expect "check: unknown role refused"         2 $?
+"$here/scope-check.sh" --role >/dev/null 2>&1
+expect "check: role without a name refused"  2 $?
 mkdir -p src/history
 echo "x" > src/history/History.cs
 "$here/scope-check.sh" main >/dev/null 2>&1
